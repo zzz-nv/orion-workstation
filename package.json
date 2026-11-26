@@ -1,7 +1,7 @@
 {
   "name": "orion-workstation",
   "displayName": "Orion",
-  "description": "The Devepoper Cockpit.",
+  "description": "The Developer Cockpit.",
   "version": "0.0.1",
   "engines": {
     "vscode": "^1.146.0"
@@ -12,6 +12,20 @@
   "activationEvents": [],
   "main": "./out/extension.js",
   "contributes": {
+    "commands": [
+      {
+        "command": "orion.openCockpit",
+        "title": "Open Cockpit",
+        "category": "Orion"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "orion.openCockpit",
+        "key": "ctrl+alt+o",
+        "mac": "cmd+alt+o"
+      }
+    ]
   },
   "scripts": {
     "vscode:prepublish": "npm run compile",

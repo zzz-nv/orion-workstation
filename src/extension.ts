@@ -1,26 +1,61 @@
-// The module 'vscode' contains the VS Code extensibility API
-// Import the module and reference it with the alias vscode in your code below
+import { spawn } from 'child_process';
+import * as fs from 'fs';
+import * as path from 'path';
 import * as vscode from 'vscode';
+import { OrionServer, startServer } from './server';
 
-// This method is called when your extension is activated
-// Your extension is activated the very first time the command is executed
-export function activate(context: vscode.ExtensionContext) {
+let server: OrionServer | undefined;
 
-	// Use the console to output diagnostic information (console.log) and errors (console.error)
-	// This line of code will only be executed once when your extension is activated
-	console.log('Congratulations, your extension "orion-workspace" is now active!');
+function findEdge(): string | undefined {
+	const roots = [
+		process.env['ProgramFiles(x86)'],
+		process.env['ProgramFiles'],
+		process.env['LOCALAPPDATA'],
+	].filter((root): root is string => Boolean(root));
 
-	// The command has been defined in the package.json file
-	// Now provide the implementation of the command with registerCommand
-	// The commandId parameter must match the command field in package.json
-	const disposable = vscode.commands.registerCommand('orion-workspace.helloWorld', () => {
-		// The code you place here will be executed every time your command is executed
-		// Display a message box to the user
-		vscode.window.showInformationMessage('Hello World from orion!');
-	});
-
-	context.subscriptions.push(disposable);
+	for (const root of roots) {
+		const candidate = path.join(root, 'Microsoft', 'Edge', 'Application', 'msedge.exe');
+		if (fs.existsSync(candidate)) {
+			return candidate;
+		}
+	}
+	return undefined;
 }
 
-// This method is called when your extension is deactivated
-export function deactivate() {}
+function openWindow(url: string) {
+	const edge = findEdge();
+
+	if (edge) {
+		spawn(edge, [`--app=${url}`, '--window-size=1800,1150'], {
+			detached: true,
+			stdio: 'ignore',
+		}).unref();
+		return;
+	}
+
+	spawn('cmd.exe', ['/c', 'start', '', url], {
+		detached: true,
+		stdio: 'ignore',
+		windowsHide: true,
+	}).unref();
+}
+
+export function activate(context: vscode.ExtensionContext) {
+	const openCockpit = vscode.commands.registerCommand('orion.openCockpit', async () => {
+		if (!server) {
+			server = await startServer(context.extensionPath, (message) => {
+				console.log('orion message', message);
+			});
+		}
+
+		// Same URL every time, so Edge re-focuses the existing app window.
+		openWindow(server.url);
+	});
+
+	context.subscriptions.push(openCockpit);
+}
+
+export function deactivate() {
+	server?.dispose();
+	server = undefined;
+}
