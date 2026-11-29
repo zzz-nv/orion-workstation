@@ -1,4 +1,8 @@
+import { execFile } from 'child_process';
+import { promisify } from 'util';
 import * as vscode from 'vscode';
+
+const exec = promisify(execFile);
 
 export interface GitFile {
 	path: string;
@@ -23,6 +27,7 @@ interface GitChange {
 
 export interface GitRepository {
 	rootUri: vscode.Uri;
+	status(): Promise<void>;
 	state: {
 		HEAD?: { name?: string; ahead: number; behind: number };
 		workingTreeChanges: GitChange[];
@@ -103,4 +108,21 @@ export async function getGitApi(): Promise<GitAPI | undefined> {
 	}
 	const exports = extension.isActive ? extension.exports : await extension.activate();
 	return exports.getAPI(1);
+}
+
+function runGit(cwd: string, args: string[]): Promise<void> {
+	return exec('git', args, { cwd, windowsHide: true }).then(() => undefined);
+}
+
+export async function stageFile(root: string, relativePath: string): Promise<void> {
+	await runGit(root, ['add', '--', relativePath]);
+}
+
+export async function unstageFile(root: string, relativePath: string): Promise<void> {
+	try {
+		await runGit(root, ['reset', '-q', 'HEAD', '--', relativePath]);
+	} catch {
+		// Unborn branch: there is no HEAD to reset against.
+		await runGit(root, ['rm', '--cached', '--ignore-unmatch', '--', relativePath]);
+	}
 }

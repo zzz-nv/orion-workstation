@@ -51,15 +51,15 @@ function renderGit(state) {
 	el.unstagedCount.textContent = String(state.unstaged.length);
 	el.stagedCount.textContent = String(state.staged.length);
 
-	renderList(el.unstaged, state.unstaged, '+');
-	renderList(el.staged, state.staged, '\u2212');
+	renderList(el.unstaged, state.unstaged, '+', 'stage');
+	renderList(el.staged, state.staged, '\u2212', 'unstage');
 }
 
-function renderList(container, files, action) {
-	container.replaceChildren(...files.map((file) => buildRow(file, action)));
+function renderList(container, files, action, kind) {
+	container.replaceChildren(...files.map((file) => buildRow(file, action, kind)));
 }
 
-function buildRow(file, action) {
+function buildRow(file, action, kind) {
 	const row = document.createElement('div');
 	row.className = 'gfile';
 	row.title = file.path;
@@ -87,6 +87,16 @@ function buildRow(file, action) {
 	button.className = 'gact';
 	button.type = 'button';
 	button.textContent = action;
+	button.addEventListener('click', (event) => {
+		event.stopPropagation();
+		send({ type: kind, path: file.path });
+	});
+
+	row.addEventListener('click', (event) => {
+		if (event.shiftKey) {
+			send({ type: kind, path: file.path });
+		}
+	});
 
 	row.append(status, pathEl, button);
 	return row;

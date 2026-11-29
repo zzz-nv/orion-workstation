@@ -6,6 +6,7 @@ import { getCockpitHtml } from './webview/cockpit';
 export interface OrionServer {
 	url: string;
 	send(message: unknown): void;
+	hasClients(): boolean;
 	dispose(): void;
 }
 
@@ -78,6 +79,7 @@ export function startServer(
 			});
 			res.write(': connected\n\n');
 			clients.add(res);
+			res.on('error', () => clients.delete(res));
 			req.on('close', () => clients.delete(res));
 			return;
 		}
@@ -119,8 +121,19 @@ export function startServer(
 				send(message: unknown) {
 					const payload = `data: ${JSON.stringify(message)}\n\n`;
 					for (const client of clients) {
-						client.write(payload);
+						if (client.writableEnded || client.destroyed) {
+							clients.delete(client);
+							continue;
+						}
+						try {
+							client.write(payload);
+						} catch {
+							clients.delete(client);
+						}
 					}
+				},
+				hasClients() {
+					return clients.size > 0;
 				},
 				dispose() {
 					for (const client of clients) {
