@@ -33,6 +33,9 @@ function handleMessage(message) {
 		updatePushButton();
 	} else if (message.type === 'branches') {
 		renderBranches(message.list);
+	} else if (message.type === 'settings') {
+		pushAfterCommit = Boolean(message.state && message.state.autoPush);
+		renderPushToggle();
 	} else if (message.type === 'push-done') {
 		// A commit with auto push also triggers push-done; keep the button locked
 		// until the whole commit sequence reports back.
@@ -200,7 +203,7 @@ let committing = false;
 let pushing = false;
 let aheadCount = 0;
 let hasUpstream = false;
-let pushAfterCommit = localStorage.getItem('orion.pushAfterCommit') === '1';
+let pushAfterCommit = false;
 
 function updateCommitButton() {
 	const ready = !committing && stagedCount > 0 && commitInput.value.trim().length > 0;
@@ -238,8 +241,8 @@ commitButton.addEventListener('click', submitCommit);
 
 pushToggle.addEventListener('click', () => {
 	pushAfterCommit = !pushAfterCommit;
-	localStorage.setItem('orion.pushAfterCommit', pushAfterCommit ? '1' : '0');
 	renderPushToggle();
+	send({ type: 'set-setting', key: 'autoPush', value: pushAfterCommit });
 });
 
 function updatePushButton() {

@@ -4,8 +4,10 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { buildGitState, checkoutBranch, commitChanges, commitCount, emptyGitState, getGitApi, GitRepository, listBranches, pushChanges, shortHead, stageFile, unstageFile } from './git';
 import { OrionServer, startServer } from './server';
+import { SettingsStore } from './settings';
 
 let server: OrionServer | undefined;
+let settings: SettingsStore | undefined;
 let repo: GitRepository | undefined;
 let repoListener: vscode.Disposable | undefined;
 let gitLoaded = false;
@@ -122,17 +124,35 @@ function openWindow(url: string) {
 	}).unref();
 }
 
+function pushSettings() {
+	server?.send({ type: 'settings', state: settings?.get() });
+}
+
 function handleMessage(message: unknown) {
 	if (!message || typeof message !== 'object') {
 		return;
 	}
-	const payload = message as { type?: string; path?: unknown; message?: unknown; push?: unknown; branch?: unknown; remote?: unknown };
+	const payload = message as { type?: string; path?: unknown; message?: unknown; push?: unknown; branch?: unknown; remote?: unknown; key?: unknown; value?: unknown };
 
 	if (payload.type === 'ready') {
 		// A new window must always receive a full snapshot, even if the state
 		// is identical to what a previous window received.
 		lastSent = '';
+		pushSettings();
 		pushGit();
+		return;
+	}
+
+	if (payload.type === 'set-setting') {
+		if (!settings || typeof payload.key !== 'string') {
+			return;
+		}
+		settings
+			.setFromClient(payload.key, payload.value)
+			.then(() => pushSettings())
+			.catch((error) => {
+				console.error('orion: could not save setting', error);
+			});
 		return;
 	}
 
@@ -293,6 +313,7 @@ function describeError(error: unknown, fallback: string): string {
 }
 
 export function activate(context: vscode.ExtensionContext) {
+	settings = new SettingsStore(context.globalState);
 	void loadGit();
 
 	const openCockpit = vscode.commands.registerCommand('orion.openCockpit', async () => {
