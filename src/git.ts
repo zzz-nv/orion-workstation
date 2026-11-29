@@ -14,6 +14,7 @@ export interface GitFile {
 export interface GitState {
 	repo: string | null;
 	branch: string;
+	upstream: string | null;
 	ahead: number;
 	behind: number;
 	unstaged: GitFile[];
@@ -29,7 +30,7 @@ export interface GitRepository {
 	rootUri: vscode.Uri;
 	status(): Promise<void>;
 	state: {
-		HEAD?: { name?: string; ahead: number; behind: number };
+		HEAD?: { name?: string; ahead: number; behind: number; upstream?: { name: string } };
 		workingTreeChanges: GitChange[];
 		indexChanges: GitChange[];
 		onDidChange: vscode.Event<void>;
@@ -70,7 +71,7 @@ const LETTERS: Record<number, string> = {
 };
 
 export function emptyGitState(): GitState {
-	return { repo: null, branch: '', ahead: 0, behind: 0, unstaged: [], staged: [] };
+	return { repo: null, branch: '', upstream: null, ahead: 0, behind: 0, unstaged: [], staged: [] };
 }
 
 export function buildGitState(repo: GitRepository): GitState {
@@ -79,6 +80,7 @@ export function buildGitState(repo: GitRepository): GitState {
 	return {
 		repo: repo.rootUri.fsPath,
 		branch: head?.name ?? '',
+		upstream: head?.upstream?.name ?? null,
 		ahead: head?.ahead ?? 0,
 		behind: head?.behind ?? 0,
 		unstaged: toFiles(repo.state.workingTreeChanges),
@@ -127,12 +129,80 @@ export async function unstageFile(root: string, relativePath: string): Promise<v
 	}
 }
 
+export interface BranchInfo {
+	name: string;
+	current: boolean;
+	remote: boolean;
+}
+
+async function gitOut(cwd: string, args: string[]): Promise<string> {
+	const { stdout } = await exec('git', args, { cwd, windowsHide: true });
+	return stdout;
+}
+
+export async function listBranches(root: string): Promise<BranchInfo[]> {
+	const [locals, remotes, current] = await Promise.all([
+		gitOut(root, ['for-each-ref', '--format=%(refname:short)', 'refs/heads']),
+		gitOut(root, ['for-each-ref', '--format=%(refname:short)', 'refs/remotes']),
+		gitOut(root, ['rev-parse', '--abbrev-ref', 'HEAD']).catch(() => ''),
+	]);
+
+	const currentName = current.trim();
+	const localRows = toBranchRows(locals, currentName, false);
+	const localNames = new Set(localRows.map((branch) => branch.name));
+
+	// A remote ref whose local counterpart exists is the same branch; hide the
+	// duplicate and keep only remote-only branches.
+	const remoteRows = toBranchRows(remotes, currentName, true).filter(
+		(branch) => !localNames.has(branch.name.replace(/^[^/]+\//, ''))
+	);
+
+	const rows = [...localRows, ...remoteRows];
+
+	rows.sort((a, b) => Number(b.current) - Number(a.current) || a.name.localeCompare(b.name));
+	return rows;
+}
+
+function toBranchRows(text: string, currentName: string, remote: boolean): BranchInfo[] {
+	return text
+		.split(/\r?\n/)
+		.map((line) => line.trim())
+		.filter((name) => {
+			if (!name || name.endsWith('/HEAD')) {
+				return false;
+			}
+			// Remote-tracking refs always look like <remote>/<branch>.
+			return !remote || name.includes('/');
+		})
+		.map((name) => ({ name, current: name === currentName, remote }));
+}
+
+export async function checkoutBranch(root: string, name: string, remote: boolean): Promise<void> {
+	if (!remote) {
+		await runGit(root, ['checkout', name]);
+		return;
+	}
+
+	// Selecting origin/main when a local main exists must switch to the local
+	// branch; --track would fail with "branch already exists".
+	const localName = name.replace(/^[^/]+\//, '');
+	const branches = await listBranches(root);
+	const hasLocal = branches.some((branch) => !branch.remote && branch.name === localName);
+
+	await runGit(root, hasLocal ? ['checkout', localName] : ['checkout', '--track', name]);
+}
+
 export async function commitChanges(root: string, message: string): Promise<void> {
 	await runGit(root, ['commit', '-m', message]);
 }
 
-export async function pushChanges(root: string): Promise<void> {
-	await runGit(root, ['push']);
+export async function pushChanges(root: string, branch: string, setUpstream: boolean): Promise<void> {
+	await runGit(root, setUpstream ? ['push', '-u', 'origin', branch] : ['push']);
+}
+
+export async function commitCount(root: string): Promise<number> {
+	const { stdout } = await exec('git', ['rev-list', '--count', 'HEAD'], { cwd: root, windowsHide: true });
+	return Number.parseInt(stdout.trim(), 10) || 0;
 }
 
 export async function shortHead(root: string): Promise<string> {

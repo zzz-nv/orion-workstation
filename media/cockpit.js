@@ -31,6 +31,8 @@ function handleMessage(message) {
 		}
 		updateCommitButton();
 		updatePushButton();
+	} else if (message.type === 'branches') {
+		renderBranches(message.list);
 	} else if (message.type === 'push-done') {
 		// A commit with auto push also triggers push-done; keep the button locked
 		// until the whole commit sequence reports back.
@@ -79,6 +81,7 @@ function renderGit(state) {
 
 	stagedCount = state.staged.length;
 	aheadCount = state.ahead;
+	hasUpstream = Boolean(state.upstream);
 	updateCommitButton();
 	updatePushButton();
 }
@@ -130,6 +133,63 @@ function buildRow(file, action, kind) {
 	return row;
 }
 
+/* ---------- branches ---------- */
+
+const branchButton = document.getElementById('branch');
+const branchPop = document.getElementById('branch-pop');
+const branchList = document.getElementById('branch-list');
+let branchesOpen = false;
+
+function setBranchesOpen(open) {
+	branchesOpen = open;
+	branchPop.hidden = !open;
+	branchButton.classList.toggle('is-open', open);
+	if (open) {
+		branchList.replaceChildren();
+		send({ type: 'branches' });
+	}
+}
+
+branchButton.addEventListener('click', (event) => {
+	event.stopPropagation();
+	setBranchesOpen(!branchesOpen);
+});
+
+branchPop.addEventListener('click', (event) => {
+	event.stopPropagation();
+});
+
+document.addEventListener('click', () => {
+	if (branchesOpen) {
+		setBranchesOpen(false);
+	}
+});
+
+document.addEventListener('keydown', (event) => {
+	if (event.key === 'Escape' && branchesOpen) {
+		setBranchesOpen(false);
+	}
+});
+
+function renderBranches(list) {
+	branchList.replaceChildren(
+		...list.map((branch) => {
+			const row = document.createElement('button');
+			row.type = 'button';
+			row.className = 'branch-row' + (branch.current ? ' is-current' : '');
+			row.textContent = branch.name;
+			row.title = branch.name;
+			row.addEventListener('click', () => {
+				setBranchesOpen(false);
+				if (!branch.current) {
+					send({ type: 'checkout', branch: branch.name, remote: branch.remote });
+				}
+			});
+			return row;
+		})
+	);
+}
+
 /* ---------- commit ---------- */
 
 const commitInput = document.getElementById('commit-msg');
@@ -139,6 +199,7 @@ const pushToggle = document.getElementById('push-toggle');
 let committing = false;
 let pushing = false;
 let aheadCount = 0;
+let hasUpstream = false;
 let pushAfterCommit = localStorage.getItem('orion.pushAfterCommit') === '1';
 
 function updateCommitButton() {
@@ -182,12 +243,12 @@ pushToggle.addEventListener('click', () => {
 });
 
 function updatePushButton() {
-	pushButton.disabled = pushing || aheadCount === 0;
+	pushButton.disabled = pushing || (aheadCount === 0 && hasUpstream);
 	pushButton.firstChild.textContent = pushing ? 'Pushing ' : 'Push ';
 }
 
 function submitPush() {
-	if (pushing || committing || aheadCount === 0) {
+	if (pushing || committing || (aheadCount === 0 && hasUpstream)) {
 		return;
 	}
 	pushing = true;

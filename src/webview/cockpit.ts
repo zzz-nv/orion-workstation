@@ -61,10 +61,14 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 	<section class="zone zone-git">
 		<header class="zone-head">
 			<span class="zone-title">Git</span>
-			<span class="branch" id="branch">&mdash;</span>
+			<button class="branch" id="branch" type="button">&mdash;</button>
 			<span class="head-spacer"></span>
 			<span class="track" id="track"></span>
 		</header>
+
+		<div class="branch-pop" id="branch-pop" hidden>
+			<div class="branch-list" id="branch-list"></div>
+		</div>
 
 		<div class="git-lists">
 			<div class="glist">

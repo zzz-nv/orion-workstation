@@ -2,7 +2,7 @@ import { spawn } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { buildGitState, commitChanges, emptyGitState, getGitApi, GitRepository, pushChanges, shortHead, stageFile, unstageFile } from './git';
+import { buildGitState, checkoutBranch, commitChanges, commitCount, emptyGitState, getGitApi, GitRepository, listBranches, pushChanges, shortHead, stageFile, unstageFile } from './git';
 import { OrionServer, startServer } from './server';
 
 let server: OrionServer | undefined;
@@ -126,7 +126,7 @@ function handleMessage(message: unknown) {
 	if (!message || typeof message !== 'object') {
 		return;
 	}
-	const payload = message as { type?: string; path?: unknown; message?: unknown; push?: unknown };
+	const payload = message as { type?: string; path?: unknown; message?: unknown; push?: unknown; branch?: unknown; remote?: unknown };
 
 	if (payload.type === 'ready') {
 		// A new window must always receive a full snapshot, even if the state
@@ -191,6 +191,37 @@ function handleMessage(message: unknown) {
 		return;
 	}
 
+	if (payload.type === 'branches') {
+		if (!repo) {
+			return;
+		}
+		listBranches(repo.rootUri.fsPath)
+			.then((list) => server?.send({ type: 'branches', list }))
+			.catch((error) => {
+				sendLog('git', describeError(error, 'could not read branches'), 'error');
+			});
+		return;
+	}
+
+	if (payload.type === 'checkout') {
+		if (!repo || typeof payload.branch !== 'string') {
+			return;
+		}
+		const root = repo.rootUri.fsPath;
+		const branch = payload.branch;
+		const isRemote = payload.remote === true;
+
+		queueGit(async () => {
+			try {
+				await checkoutBranch(root, branch, isRemote);
+			} catch (error) {
+				sendLog('git', describeError(error, 'checkout failed'), 'error');
+			}
+			await refreshGit();
+		});
+		return;
+	}
+
 	if (payload.type === 'push') {
 		if (!repo || commitWithPushRunning) {
 			return;
@@ -211,18 +242,32 @@ async function pushNow(root: string): Promise<void> {
 		// ignore, use whatever state we have
 	}
 
+	const branch = repo?.state.HEAD?.name ?? '';
+	const upstream = repo?.state.HEAD?.upstream?.name;
+
+	if (!branch) {
+		sendLog('git', 'no branch to push', 'error');
+		server?.send({ type: 'push-done', ok: false });
+		return;
+	}
+
 	const behind = repo?.state.HEAD?.behind ?? 0;
-	if (behind > 0) {
+	if (upstream && behind > 0) {
 		sendLog('git', 'behind origin \u2014 pull first', 'error');
 		server?.send({ type: 'push-done', ok: false });
 		return;
 	}
 
-	const ahead = repo?.state.HEAD?.ahead ?? 0;
 	try {
-		await pushChanges(root);
-		const label = ahead === 1 ? '1 commit' : `${ahead} commits`;
-		sendLog('git', ahead > 0 ? `pushed ${label}` : 'pushed', 'ok');
+		let count = repo?.state.HEAD?.ahead ?? 0;
+		if (!upstream) {
+			count = await commitCount(root);
+		}
+
+		await pushChanges(root, branch, !upstream);
+
+		const label = count === 1 ? '1 commit' : `${count} commits`;
+		sendLog('git', count > 0 ? `pushed ${label}` : 'pushed', 'ok');
 		server?.send({ type: 'push-done', ok: true });
 	} catch (error) {
 		sendLog('git', describeError(error, 'push failed'), 'error');
