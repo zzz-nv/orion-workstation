@@ -348,6 +348,7 @@ button {
 .st-a { color: var(--green); }
 .st-d { color: var(--red); }
 .st-u { color: var(--faint); }
+.st-r { color: #b48ead; }
 
 .gpath {
 	display: flex;

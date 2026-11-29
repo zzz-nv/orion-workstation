@@ -1,8 +1,8 @@
 export interface CockpitHtmlOptions {
 	styleHref: string;
 	iconHref: string;
-	nonce: string;
-	script: string;
+	scriptHref: string;
+	token: string;
 }
 
 export function getCockpitHtml(options: CockpitHtmlOptions): string {
@@ -10,7 +10,8 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 <html lang="en" style="--ui-scale: 1.6">
 <head>
 <meta charset="UTF-8" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; script-src 'nonce-${options.nonce}';" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; script-src 'self';" />
+<meta name="orion-token" content="${options.token}" />
 <link href="${options.styleHref}" rel="stylesheet" />
 <link rel="icon" href="${options.iconHref}" />
 <title>Orion</title>
@@ -60,62 +61,30 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 	<section class="zone zone-git">
 		<header class="zone-head">
 			<span class="zone-title">Git</span>
-			<span class="branch">main</span>
+			<span class="branch" id="branch">&mdash;</span>
 			<span class="head-spacer"></span>
-			<span class="track">&#8593;2 &#8595;0</span>
+			<span class="track" id="track"></span>
 		</header>
 
 		<div class="git-lists">
 			<div class="glist">
 				<div class="glist-head">
 					<span>Unstaged</span>
-					<span class="count">4</span>
+					<span class="count" id="unstaged-count">0</span>
 					<span class="head-spacer"></span>
 					<button class="ghost-btn" type="button">Stage all</button>
 				</div>
-				<div class="glist-body">
-					<div class="gfile">
-						<span class="st st-m">M</span>
-						<span class="gpath"><span class="gdir">src/</span><span class="gname">app.tsx</span></span>
-						<button class="gact" type="button">+</button>
-					</div>
-					<div class="gfile">
-						<span class="st st-u">?</span>
-						<span class="gpath"><span class="gname">README.md</span></span>
-						<button class="gact" type="button">+</button>
-					</div>
-					<div class="gfile">
-						<span class="st st-d">D</span>
-						<span class="gpath"><span class="gdir">old/</span><span class="gname">util.ts</span></span>
-						<button class="gact" type="button">+</button>
-					</div>
-					<div class="gfile">
-						<span class="st st-m">M</span>
-						<span class="gpath"><span class="gdir">src/api/</span><span class="gname">route.ts</span></span>
-						<button class="gact" type="button">+</button>
-					</div>
-				</div>
+				<div class="glist-body" id="unstaged"></div>
 			</div>
 
 			<div class="glist">
 				<div class="glist-head">
 					<span>Staged</span>
-					<span class="count">2</span>
+					<span class="count" id="staged-count">0</span>
 					<span class="head-spacer"></span>
 					<button class="ghost-btn" type="button">Unstage all</button>
 				</div>
-				<div class="glist-body">
-					<div class="gfile">
-						<span class="st st-m">M</span>
-						<span class="gpath"><span class="gdir">src/lib/</span><span class="gname">git.ts</span></span>
-						<button class="gact" type="button">&minus;</button>
-					</div>
-					<div class="gfile">
-						<span class="st st-a">A</span>
-						<span class="gpath"><span class="gdir">media/</span><span class="gname">cockpit.css</span></span>
-						<button class="gact" type="button">&minus;</button>
-					</div>
-				</div>
+				<div class="glist-body" id="staged"></div>
 			</div>
 		</div>
 
@@ -182,9 +151,7 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 	</div>
 
 </div>
-<script nonce="${options.nonce}">
-${options.script}
-</script>
+<script src="${options.scriptHref}" defer></script>
 </body>
 </html>`;
 }

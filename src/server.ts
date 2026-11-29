@@ -9,24 +9,15 @@ export interface OrionServer {
 	dispose(): void;
 }
 
+const CONTENT_TYPES: Record<string, string> = {
+	'.css': 'text/css; charset=utf-8',
+	'.js': 'application/javascript; charset=utf-8',
+	'.svg': 'image/svg+xml',
+};
+
 function randomToken(): string {
 	return Math.random().toString(36).slice(2) + Date.now().toString(36);
 }
-
-const CLIENT_SCRIPT = `
-const token = new URLSearchParams(location.search).get('token') || '';
-const events = new EventSource('/events?token=' + encodeURIComponent(token));
-events.onmessage = (event) => {
-	window.dispatchEvent(new CustomEvent('orion:message', { detail: JSON.parse(event.data) }));
-};
-window.orionSend = (message) => {
-	fetch('/message?token=' + encodeURIComponent(token), {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify(message),
-	});
-};
-`;
 
 export function startServer(
 	extensionPath: string,
@@ -46,29 +37,34 @@ export function startServer(
 		const pathname = url.pathname;
 
 		if (pathname === '/') {
-			const nonce = randomToken();
 			res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
 			res.end(
 				getCockpitHtml({
 					styleHref: `/cockpit.css?token=${token}`,
 					iconHref: `/orion.svg?token=${token}`,
-					nonce,
-					script: CLIENT_SCRIPT,
+					scriptHref: `/cockpit.js?token=${token}`,
+					token,
 				})
 			);
 			return;
 		}
 
-		if (pathname === '/cockpit.css' || pathname === '/orion.svg') {
-			const file = pathname === '/cockpit.css' ? 'cockpit.css' : 'orion.svg';
-			const type = file.endsWith('.css') ? 'text/css; charset=utf-8' : 'image/svg+xml';
+		const file = pathname === '/cockpit.css' ? 'cockpit.css'
+			: pathname === '/cockpit.js' ? 'cockpit.js'
+			: pathname === '/orion.svg' ? 'orion.svg'
+			: undefined;
+
+		if (file) {
 			fs.readFile(path.join(extensionPath, 'media', file), (error, data) => {
 				if (error) {
 					res.writeHead(404);
 					res.end();
 					return;
 				}
-				res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' });
+				res.writeHead(200, {
+					'Content-Type': CONTENT_TYPES[path.extname(file)] ?? 'application/octet-stream',
+					'Cache-Control': 'no-store',
+				});
 				res.end(data);
 			});
 			return;
