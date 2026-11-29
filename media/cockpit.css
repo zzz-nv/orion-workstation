@@ -257,11 +257,13 @@ button {
 .pill-btn {
 	display: inline-flex;
 	align-items: center;
+	justify-content: center;
 	gap: 0.5em;
 	background: none;
 	border: 1px solid var(--line);
 	border-radius: 5px;
-	padding: 0 1em;
+	width: 6.8em;
+	padding: 0;
 	height: 2.4em;
 	font-size: 0.92em;
 	color: var(--text);
@@ -433,13 +435,16 @@ button {
 .primary-btn {
 	flex: 0 0 auto;
 	height: 2.5em;
-	padding: 0 1.2em;
+	width: 10em;
+	padding: 0;
 	border: 0;
 	border-radius: 5px;
 	background: var(--accent);
 	color: #0a0c0f;
 	font-weight: 600;
 	font-size: 0.95em;
+	text-align: center;
+	white-space: nowrap;
 }
 
 .primary-btn:hover {
@@ -450,6 +455,57 @@ button {
 	opacity: 0.4;
 	cursor: default;
 	background: var(--accent);
+}
+
+.auto-push {
+	flex: 0 0 auto;
+	display: flex;
+	align-items: center;
+	gap: 0.5em;
+	margin-left: 0.6em;
+}
+
+.auto-push-label {
+	font-size: 0.85em;
+	color: var(--text);
+	white-space: nowrap;
+}
+
+.switch {
+	position: relative;
+	flex: 0 0 auto;
+	width: 2.2em;
+	height: 1.25em;
+	padding: 0;
+	border-radius: 1.25em;
+	border: 1px solid var(--line);
+	background: #1b232c;
+	transition: background 120ms ease, border-color 120ms ease;
+}
+
+.switch .knob {
+	position: absolute;
+	top: 0.12em;
+	left: 0.12em;
+	width: 0.85em;
+	height: 0.85em;
+	border-radius: 50%;
+	background: var(--faint);
+	transition: transform 120ms ease, background 120ms ease;
+}
+
+.switch:hover {
+	border-color: #2f3946;
+}
+
+.switch.is-on {
+	background: #2c343e;
+	border-color: #3a4552;
+}
+
+.switch.is-on .knob {
+	transform: translateX(0.95em);
+	background: var(--text);
 }
 
 /* ---------- notes ---------- */

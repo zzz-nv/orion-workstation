@@ -12,6 +12,7 @@ let gitLoaded = false;
 let gitTimer: NodeJS.Timeout | undefined;
 let pollTimer: NodeJS.Timeout | undefined;
 let lastSent = '';
+let commitWithPushRunning = false;
 
 /** All git writes go through this queue so add/commit/push never collide on the index lock. */
 let gitQueue: Promise<unknown> = Promise.resolve();
@@ -125,7 +126,7 @@ function handleMessage(message: unknown) {
 	if (!message || typeof message !== 'object') {
 		return;
 	}
-	const payload = message as { type?: string; path?: unknown; message?: unknown };
+	const payload = message as { type?: string; path?: unknown; message?: unknown; push?: unknown };
 
 	if (payload.type === 'ready') {
 		// A new window must always receive a full snapshot, even if the state
@@ -160,6 +161,7 @@ function handleMessage(message: unknown) {
 		}
 		const root = repo.rootUri.fsPath;
 		const commitMessage = typeof payload.message === 'string' ? payload.message.trim() : '';
+		const pushAfter = payload.push === true;
 
 		if (!commitMessage) {
 			sendLog('git', 'commit message is empty', 'error');
@@ -167,44 +169,64 @@ function handleMessage(message: unknown) {
 		}
 
 		queueGit(async () => {
+			let committed = false;
+			commitWithPushRunning = pushAfter;
 			try {
 				await commitChanges(root, commitMessage);
 				const sha = await shortHead(root);
 				sendLog('git', 'committed ' + sha, 'ok');
-				server?.send({ type: 'commit-done', ok: true });
+				committed = true;
 			} catch (error) {
 				sendLog('git', describeError(error, 'commit failed'), 'error');
-				server?.send({ type: 'commit-done', ok: false });
 			}
+
+			if (committed && pushAfter) {
+				await pushNow(root);
+			}
+			commitWithPushRunning = false;
+
+			server?.send({ type: 'commit-done', ok: committed });
 			await refreshGit();
 		});
+		return;
 	}
 
 	if (payload.type === 'push') {
-		if (!repo) {
+		if (!repo || commitWithPushRunning) {
 			return;
 		}
 		const root = repo.rootUri.fsPath;
-		const ahead = repo.state.HEAD?.ahead ?? 0;
-		const behind = repo.state.HEAD?.behind ?? 0;
-
-		if (behind > 0) {
-			sendLog('git', 'behind origin \u2014 pull first', 'error');
-			return;
-		}
-
 		queueGit(async () => {
-			try {
-				await pushChanges(root);
-				const label = ahead === 1 ? '1 commit' : `${ahead} commits`;
-				sendLog('git', ahead > 0 ? `pushed ${label}` : 'pushed', 'ok');
-				server?.send({ type: 'push-done', ok: true });
-			} catch (error) {
-				sendLog('git', describeError(error, 'push failed'), 'error');
-				server?.send({ type: 'push-done', ok: false });
-			}
+			await pushNow(root);
 			await refreshGit();
 		});
+	}
+}
+
+/** Pushes and reports what happened. Re-reads ahead/behind first so the count is right. */
+async function pushNow(root: string): Promise<void> {
+	try {
+		await repo?.status?.();
+	} catch {
+		// ignore, use whatever state we have
+	}
+
+	const behind = repo?.state.HEAD?.behind ?? 0;
+	if (behind > 0) {
+		sendLog('git', 'behind origin \u2014 pull first', 'error');
+		server?.send({ type: 'push-done', ok: false });
+		return;
+	}
+
+	const ahead = repo?.state.HEAD?.ahead ?? 0;
+	try {
+		await pushChanges(root);
+		const label = ahead === 1 ? '1 commit' : `${ahead} commits`;
+		sendLog('git', ahead > 0 ? `pushed ${label}` : 'pushed', 'ok');
+		server?.send({ type: 'push-done', ok: true });
+	} catch (error) {
+		sendLog('git', describeError(error, 'push failed'), 'error');
+		server?.send({ type: 'push-done', ok: false });
 	}
 }
 

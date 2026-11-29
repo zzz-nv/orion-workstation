@@ -25,13 +25,19 @@ function handleMessage(message) {
 		appendLog(message);
 	} else if (message.type === 'commit-done') {
 		committing = false;
+		pushing = false;
 		if (message.ok) {
 			commitInput.value = '';
 		}
 		updateCommitButton();
-	} else if (message.type === 'push-done') {
-		pushing = false;
 		updatePushButton();
+	} else if (message.type === 'push-done') {
+		// A commit with auto push also triggers push-done; keep the button locked
+		// until the whole commit sequence reports back.
+		if (!committing) {
+			pushing = false;
+			updatePushButton();
+		}
 	}
 }
 
@@ -129,14 +135,26 @@ function buildRow(file, action, kind) {
 const commitInput = document.getElementById('commit-msg');
 const commitButton = document.getElementById('commit-btn');
 const pushButton = document.getElementById('push-btn');
+const pushToggle = document.getElementById('push-toggle');
 let committing = false;
 let pushing = false;
 let aheadCount = 0;
+let pushAfterCommit = localStorage.getItem('orion.pushAfterCommit') === '1';
 
 function updateCommitButton() {
 	const ready = !committing && stagedCount > 0 && commitInput.value.trim().length > 0;
 	commitButton.disabled = !ready;
-	commitButton.textContent = committing ? 'Committing\u2026' : 'Commit';
+	commitButton.textContent = committing
+		? 'Committing\u2026'
+		: pushAfterCommit
+			? 'Commit & Push'
+			: 'Commit';
+}
+
+function renderPushToggle() {
+	pushToggle.classList.toggle('is-on', pushAfterCommit);
+	pushToggle.setAttribute('aria-checked', pushAfterCommit ? 'true' : 'false');
+	updateCommitButton();
 }
 
 function submitCommit() {
@@ -146,7 +164,7 @@ function submitCommit() {
 	}
 	committing = true;
 	updateCommitButton();
-	send({ type: 'commit', message });
+	send({ type: 'commit', message, push: pushAfterCommit });
 }
 
 commitInput.addEventListener('input', updateCommitButton);
@@ -157,13 +175,19 @@ commitInput.addEventListener('keydown', (event) => {
 });
 commitButton.addEventListener('click', submitCommit);
 
+pushToggle.addEventListener('click', () => {
+	pushAfterCommit = !pushAfterCommit;
+	localStorage.setItem('orion.pushAfterCommit', pushAfterCommit ? '1' : '0');
+	renderPushToggle();
+});
+
 function updatePushButton() {
 	pushButton.disabled = pushing || aheadCount === 0;
 	pushButton.firstChild.textContent = pushing ? 'Pushing ' : 'Push ';
 }
 
 function submitPush() {
-	if (pushing || aheadCount === 0) {
+	if (pushing || committing || aheadCount === 0) {
 		return;
 	}
 	pushing = true;
@@ -202,3 +226,5 @@ function appendLog(line) {
 document.getElementById('clear-output').addEventListener('click', () => {
 	outBody.replaceChildren();
 });
+
+renderPushToggle();

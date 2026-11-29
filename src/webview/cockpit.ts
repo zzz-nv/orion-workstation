@@ -90,6 +90,12 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 
 		<div class="commit-bar">
 			<input class="commit-msg" id="commit-msg" type="text" placeholder="Commit message" spellcheck="false" autocomplete="off" />
+			<div class="auto-push">
+				<span class="auto-push-label">auto push</span>
+				<button class="switch" id="push-toggle" type="button" role="switch" aria-checked="false">
+					<span class="knob"></span>
+				</button>
+			</div>
 			<button class="primary-btn" id="commit-btn" type="button">Commit</button>
 			<button class="pill-btn" id="push-btn" type="button">Push <span class="badge" id="push-count"></span></button>
 		</div>
