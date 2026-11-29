@@ -21,8 +21,21 @@ function send(message) {
 function handleMessage(message) {
 	if (message.type === 'git') {
 		renderGit(message.state);
+	} else if (message.type === 'log') {
+		appendLog(message);
+	} else if (message.type === 'commit-done') {
+		committing = false;
+		if (message.ok) {
+			commitInput.value = '';
+		}
+		updateCommitButton();
+	} else if (message.type === 'push-done') {
+		pushing = false;
+		updatePushButton();
 	}
 }
+
+/* ---------- git ---------- */
 
 const el = {
 	branch: document.getElementById('branch'),
@@ -31,7 +44,10 @@ const el = {
 	staged: document.getElementById('staged'),
 	unstagedCount: document.getElementById('unstaged-count'),
 	stagedCount: document.getElementById('staged-count'),
+	pushCount: document.getElementById('push-count'),
 };
+
+let stagedCount = 0;
 
 function statusClass(letter) {
 	if (letter === '?') return 'st-u';
@@ -50,9 +66,15 @@ function renderGit(state) {
 	el.track.textContent = state.branch ? '\u2191' + state.ahead + ' \u2193' + state.behind : '';
 	el.unstagedCount.textContent = String(state.unstaged.length);
 	el.stagedCount.textContent = String(state.staged.length);
+	el.pushCount.textContent = state.ahead > 0 ? '\u2191' + state.ahead : '';
 
 	renderList(el.unstaged, state.unstaged, '+', 'stage');
 	renderList(el.staged, state.staged, '\u2212', 'unstage');
+
+	stagedCount = state.staged.length;
+	aheadCount = state.ahead;
+	updateCommitButton();
+	updatePushButton();
 }
 
 function renderList(container, files, action, kind) {
@@ -101,3 +123,82 @@ function buildRow(file, action, kind) {
 	row.append(status, pathEl, button);
 	return row;
 }
+
+/* ---------- commit ---------- */
+
+const commitInput = document.getElementById('commit-msg');
+const commitButton = document.getElementById('commit-btn');
+const pushButton = document.getElementById('push-btn');
+let committing = false;
+let pushing = false;
+let aheadCount = 0;
+
+function updateCommitButton() {
+	const ready = !committing && stagedCount > 0 && commitInput.value.trim().length > 0;
+	commitButton.disabled = !ready;
+	commitButton.textContent = committing ? 'Committing\u2026' : 'Commit';
+}
+
+function submitCommit() {
+	const message = commitInput.value.trim();
+	if (!message || stagedCount === 0 || committing) {
+		return;
+	}
+	committing = true;
+	updateCommitButton();
+	send({ type: 'commit', message });
+}
+
+commitInput.addEventListener('input', updateCommitButton);
+commitInput.addEventListener('keydown', (event) => {
+	if (event.key === 'Enter') {
+		submitCommit();
+	}
+});
+commitButton.addEventListener('click', submitCommit);
+
+function updatePushButton() {
+	pushButton.disabled = pushing || aheadCount === 0;
+	pushButton.firstChild.textContent = pushing ? 'Pushing ' : 'Push ';
+}
+
+function submitPush() {
+	if (pushing || aheadCount === 0) {
+		return;
+	}
+	pushing = true;
+	updatePushButton();
+	send({ type: 'push' });
+}
+
+pushButton.addEventListener('click', submitPush);
+
+/* ---------- output ---------- */
+
+const outBody = document.getElementById('out-body');
+const MAX_LINES = 500;
+
+function appendLog(line) {
+	const row = document.createElement('div');
+	row.className = 'out-line';
+
+	const source = document.createElement('span');
+	source.className = 'src src-' + (line.source || 'cmd');
+	source.textContent = line.source || 'cmd';
+
+	const text = document.createElement('span');
+	text.className = 'msg' + (line.tone === 'error' ? ' is-error' : '');
+	text.textContent = line.text;
+
+	row.append(source, text);
+	outBody.append(row);
+
+	while (outBody.children.length > MAX_LINES) {
+		outBody.firstElementChild.remove();
+	}
+	outBody.scrollTop = outBody.scrollHeight;
+}
+
+document.getElementById('clear-output').addEventListener('click', () => {
+	outBody.replaceChildren();
+});

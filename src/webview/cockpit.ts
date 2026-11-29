@@ -89,9 +89,9 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 		</div>
 
 		<div class="commit-bar">
-			<input class="commit-msg" type="text" placeholder="Commit message" spellcheck="false" />
-			<button class="primary-btn" type="button">Commit</button>
-			<button class="pill-btn" type="button">Push <span class="badge">&#8593;2</span></button>
+			<input class="commit-msg" id="commit-msg" type="text" placeholder="Commit message" spellcheck="false" autocomplete="off" />
+			<button class="primary-btn" id="commit-btn" type="button">Commit</button>
+			<button class="pill-btn" id="push-btn" type="button">Push <span class="badge" id="push-count"></span></button>
 		</div>
 	</section>
 
@@ -129,14 +129,9 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 				<button class="chip" type="button">cmd</button>
 			</div>
 			<span class="head-spacer"></span>
-			<button class="ghost-btn" type="button">Clear</button>
+			<button class="ghost-btn" type="button" id="clear-output">Clear</button>
 		</header>
-		<div class="zone-body out-body">
-			<div class="out-line"><span class="src src-dev">dev</span><span class="msg">&#9650; Next.js 15.0.3</span></div>
-			<div class="out-line"><span class="src src-dev">dev</span><span class="msg">- Local: <span class="url">http://localhost:3000</span></span></div>
-			<div class="out-line"><span class="src src-git">git</span><span class="msg">on main, up to date with origin/main</span></div>
-			<div class="out-line"><span class="src src-cmd">cmd</span><span class="msg">added 142 packages in 4.2s</span></div>
-		</div>
+		<div class="zone-body out-body" id="out-body"></div>
 	</section>
 
 	<div class="zone zone-cmd">

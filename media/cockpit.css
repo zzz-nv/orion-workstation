@@ -273,6 +273,12 @@ button {
 	background: #171d24;
 }
 
+.pill-btn:disabled {
+	opacity: 0.4;
+	cursor: default;
+	background: none;
+}
+
 .badge {
 	color: var(--accent);
 	font-family: var(--mono);
@@ -440,6 +446,12 @@ button {
 	background: #8fb2f9;
 }
 
+.primary-btn:disabled {
+	opacity: 0.4;
+	cursor: default;
+	background: var(--accent);
+}
+
 /* ---------- notes ---------- */
 
 .notes-body {
@@ -564,6 +576,10 @@ button {
 	white-space: pre-wrap;
 	word-break: break-word;
 	padding-top: 0.08em;
+}
+
+.msg.is-error {
+	color: var(--red);
 }
 
 .url {

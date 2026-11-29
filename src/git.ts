@@ -126,3 +126,16 @@ export async function unstageFile(root: string, relativePath: string): Promise<v
 		await runGit(root, ['rm', '--cached', '--ignore-unmatch', '--', relativePath]);
 	}
 }
+
+export async function commitChanges(root: string, message: string): Promise<void> {
+	await runGit(root, ['commit', '-m', message]);
+}
+
+export async function pushChanges(root: string): Promise<void> {
+	await runGit(root, ['push']);
+}
+
+export async function shortHead(root: string): Promise<string> {
+	const { stdout } = await exec('git', ['rev-parse', '--short', 'HEAD'], { cwd: root, windowsHide: true });
+	return stdout.trim();
+}

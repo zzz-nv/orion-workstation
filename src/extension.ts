@@ -2,7 +2,7 @@ import { spawn } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { buildGitState, emptyGitState, getGitApi, GitRepository, stageFile, unstageFile } from './git';
+import { buildGitState, commitChanges, emptyGitState, getGitApi, GitRepository, pushChanges, shortHead, stageFile, unstageFile } from './git';
 import { OrionServer, startServer } from './server';
 
 let server: OrionServer | undefined;
@@ -12,6 +12,15 @@ let gitLoaded = false;
 let gitTimer: NodeJS.Timeout | undefined;
 let pollTimer: NodeJS.Timeout | undefined;
 let lastSent = '';
+
+/** All git writes go through this queue so add/commit/push never collide on the index lock. */
+let gitQueue: Promise<unknown> = Promise.resolve();
+
+function queueGit(task: () => Promise<void>) {
+	gitQueue = gitQueue.then(task).catch((error) => {
+		console.error('orion: git task failed', error);
+	});
+}
 
 function pushGit() {
 	if (!server) {
@@ -116,9 +125,12 @@ function handleMessage(message: unknown) {
 	if (!message || typeof message !== 'object') {
 		return;
 	}
-	const payload = message as { type?: string; path?: unknown };
+	const payload = message as { type?: string; path?: unknown; message?: unknown };
 
 	if (payload.type === 'ready') {
+		// A new window must always receive a full snapshot, even if the state
+		// is identical to what a previous window received.
+		lastSent = '';
 		pushGit();
 		return;
 	}
@@ -128,13 +140,89 @@ function handleMessage(message: unknown) {
 			return;
 		}
 		const root = repo.rootUri.fsPath;
+		const relativePath = payload.path;
 		const action = payload.type === 'stage' ? stageFile : unstageFile;
-		action(root, payload.path)
-			.then(() => refreshGit())
-			.catch((error) => {
-				console.error('orion: git action failed', error);
-			});
+
+		queueGit(async () => {
+			try {
+				await action(root, relativePath);
+			} catch (error) {
+				sendLog('git', describeError(error, 'git action failed'), 'error');
+			}
+			await refreshGit();
+		});
+		return;
 	}
+
+	if (payload.type === 'commit') {
+		if (!repo) {
+			return;
+		}
+		const root = repo.rootUri.fsPath;
+		const commitMessage = typeof payload.message === 'string' ? payload.message.trim() : '';
+
+		if (!commitMessage) {
+			sendLog('git', 'commit message is empty', 'error');
+			return;
+		}
+
+		queueGit(async () => {
+			try {
+				await commitChanges(root, commitMessage);
+				const sha = await shortHead(root);
+				sendLog('git', 'committed ' + sha, 'ok');
+				server?.send({ type: 'commit-done', ok: true });
+			} catch (error) {
+				sendLog('git', describeError(error, 'commit failed'), 'error');
+				server?.send({ type: 'commit-done', ok: false });
+			}
+			await refreshGit();
+		});
+	}
+
+	if (payload.type === 'push') {
+		if (!repo) {
+			return;
+		}
+		const root = repo.rootUri.fsPath;
+		const ahead = repo.state.HEAD?.ahead ?? 0;
+		const behind = repo.state.HEAD?.behind ?? 0;
+
+		if (behind > 0) {
+			sendLog('git', 'behind origin \u2014 pull first', 'error');
+			return;
+		}
+
+		queueGit(async () => {
+			try {
+				await pushChanges(root);
+				const label = ahead === 1 ? '1 commit' : `${ahead} commits`;
+				sendLog('git', ahead > 0 ? `pushed ${label}` : 'pushed', 'ok');
+				server?.send({ type: 'push-done', ok: true });
+			} catch (error) {
+				sendLog('git', describeError(error, 'push failed'), 'error');
+				server?.send({ type: 'push-done', ok: false });
+			}
+			await refreshGit();
+		});
+	}
+}
+
+function sendLog(source: string, text: string, tone: 'ok' | 'error' | 'plain' = 'plain') {
+	server?.send({ type: 'log', source, text, tone });
+}
+
+function describeError(error: unknown, fallback: string): string {
+	if (error && typeof error === 'object') {
+		const withStderr = error as { stderr?: unknown; message?: unknown };
+		if (typeof withStderr.stderr === 'string' && withStderr.stderr.trim()) {
+			return withStderr.stderr.trim().split(/\r?\n/)[0];
+		}
+		if (typeof withStderr.message === 'string' && withStderr.message.trim()) {
+			return withStderr.message.trim();
+		}
+	}
+	return fallback;
 }
 
 export function activate(context: vscode.ExtensionContext) {
