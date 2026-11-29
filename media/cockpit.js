@@ -36,6 +36,23 @@ function handleMessage(message) {
 	} else if (message.type === 'settings') {
 		pushAfterCommit = Boolean(message.state && message.state.autoPush);
 		renderPushToggle();
+	} else if (message.type === 'notes') {
+		renderNotes(message.list);
+	} else if (message.type === 'note') {
+		showNote(message.name, message.text);
+	} else if (message.type === 'note-renamed') {
+		if (currentNote === message.from) {
+			currentNote = message.name;
+			noteName.value = message.name.replace(/\.md$/i, '');
+			markActiveNote();
+		}
+	} else if (message.type === 'note-deleted') {
+		if (currentNote === message.name) {
+			currentNote = '';
+			noteName.value = '';
+			noteText.value = '';
+			setEditorEnabled(false);
+		}
 	} else if (message.type === 'push-done') {
 		// A commit with auto push also triggers push-done; keep the button locked
 		// until the whole commit sequence reports back.
@@ -192,6 +209,162 @@ function renderBranches(list) {
 		})
 	);
 }
+
+/* ---------- notes ---------- */
+
+const noteList = document.getElementById('note-list');
+const noteName = document.getElementById('note-name');
+const noteText = document.getElementById('note-text');
+const noteNew = document.getElementById('note-new');
+const noteDelete = document.getElementById('note-delete');
+
+let currentNote = '';
+let saveTimer = undefined;
+
+function setEditorEnabled(enabled) {
+	noteText.disabled = !enabled;
+	noteName.disabled = !enabled;
+	noteDelete.disabled = !enabled;
+}
+
+setEditorEnabled(false);
+
+function renderNotes(list) {
+	noteList.replaceChildren(
+		...list.map((note) => {
+			const row = document.createElement('div');
+			row.className = 'note-item' + (note.name === currentNote ? ' is-active' : '');
+			row.textContent = note.name.replace(/\.md$/i, '');
+			row.title = note.name;
+			row.addEventListener('click', () => openNote(note.name));
+			return row;
+		})
+	);
+
+	if (!currentNote && list.length > 0) {
+		openNote(list[0].name);
+	}
+}
+
+function openNote(name) {
+	if (name === currentNote) {
+		return;
+	}
+	flushSave();
+	send({ type: 'note-open', name });
+}
+
+function showNote(name, text) {
+	currentNote = name;
+	noteName.value = name.replace(/\.md$/i, '');
+	noteText.value = text;
+	setEditorEnabled(true);
+	markActiveNote();
+}
+
+function markActiveNote() {
+	for (const row of noteList.children) {
+		row.classList.toggle('is-active', row.title === currentNote);
+	}
+}
+
+function scheduleSave() {
+	if (!currentNote) {
+		return;
+	}
+	clearTimeout(saveTimer);
+	saveTimer = setTimeout(flushSave, 400);
+}
+
+function flushSave() {
+	if (!currentNote) {
+		return;
+	}
+	clearTimeout(saveTimer);
+	saveTimer = undefined;
+	send({ type: 'note-save', name: currentNote, text: noteText.value });
+}
+
+noteText.addEventListener('input', scheduleSave);
+noteText.addEventListener('blur', flushSave);
+
+noteName.addEventListener('blur', () => {
+	if (!currentNote) {
+		return;
+	}
+	const next = noteName.value.trim();
+	const current = currentNote.replace(/\.md$/i, '');
+	if (!next || next === current) {
+		noteName.value = current;
+		return;
+	}
+	send({ type: 'note-rename', from: currentNote, name: next });
+});
+
+noteName.addEventListener('keydown', (event) => {
+	if (event.key === 'Enter') {
+		noteName.blur();
+	} else if (event.key === 'Escape') {
+		noteName.value = currentNote.replace(/\.md$/i, '');
+		noteName.blur();
+	}
+});
+
+noteNew.addEventListener('click', () => send({ type: 'note-create' }));
+
+noteDelete.addEventListener('click', async () => {
+	if (!currentNote) {
+		return;
+	}
+	const ok = await confirmAction('Delete ' + currentNote + '? This cannot be undone.', 'delete');
+	if (ok) {
+		send({ type: 'note-delete', name: currentNote });
+	}
+});
+
+/* ---------- modal ---------- */
+
+const modal = document.getElementById('modal');
+const modalText = document.getElementById('modal-text');
+const modalOk = document.getElementById('modal-ok');
+const modalCancel = document.getElementById('modal-cancel');
+let modalResolve = null;
+
+function confirmAction(text, okLabel) {
+	modalText.textContent = text;
+	modalOk.textContent = okLabel;
+	modal.hidden = false;
+	return new Promise((resolve) => {
+		modalResolve = resolve;
+	});
+}
+
+function closeModal(result) {
+	modal.hidden = true;
+	const resolve = modalResolve;
+	modalResolve = null;
+	if (resolve) {
+		resolve(result);
+	}
+}
+
+modalOk.addEventListener('click', () => closeModal(true));
+modalCancel.addEventListener('click', () => closeModal(false));
+modal.addEventListener('click', (event) => {
+	if (event.target === modal) {
+		closeModal(false);
+	}
+});
+document.addEventListener('keydown', (event) => {
+	if (modal.hidden) {
+		return;
+	}
+	if (event.key === 'Escape') {
+		closeModal(false);
+	} else if (event.key === 'Enter') {
+		closeModal(true);
+	}
+});
 
 /* ---------- commit ---------- */
 

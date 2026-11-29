@@ -4,6 +4,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { buildGitState, checkoutBranch, commitChanges, commitCount, emptyGitState, getGitApi, GitRepository, listBranches, pushChanges, shortHead, stageFile, unstageFile } from './git';
 import { OrionServer, startServer } from './server';
+import { createNote, deleteNote, ensureExcluded, listNotes, readNote, renameNote, writeNote } from './notes';
 import { SettingsStore } from './settings';
 
 let server: OrionServer | undefined;
@@ -128,11 +129,20 @@ function pushSettings() {
 	server?.send({ type: 'settings', state: settings?.get() });
 }
 
+function folderPath(): string | undefined {
+	return vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+}
+
+function pushNotes() {
+	const folder = folderPath();
+	server?.send({ type: 'notes', list: folder ? listNotes(folder) : [] });
+}
+
 function handleMessage(message: unknown) {
 	if (!message || typeof message !== 'object') {
 		return;
 	}
-	const payload = message as { type?: string; path?: unknown; message?: unknown; push?: unknown; branch?: unknown; remote?: unknown; key?: unknown; value?: unknown };
+	const payload = message as { type?: string; path?: unknown; message?: unknown; push?: unknown; branch?: unknown; remote?: unknown; key?: unknown; value?: unknown; name?: unknown; text?: unknown; from?: unknown };
 
 	if (payload.type === 'ready') {
 		// A new window must always receive a full snapshot, even if the state
@@ -140,6 +150,70 @@ function handleMessage(message: unknown) {
 		lastSent = '';
 		pushSettings();
 		pushGit();
+		pushNotes();
+		return;
+	}
+
+	if (payload.type === 'note-create') {
+		const folder = folderPath();
+		if (!folder) {
+			return;
+		}
+		ensureExcluded(folder);
+		const created = createNote(folder);
+		pushNotes();
+		if (created) {
+			server?.send({ type: 'note', name: created.name, text: '' });
+		}
+		return;
+	}
+
+	if (payload.type === 'note-open' && typeof payload.name === 'string') {
+		const folder = folderPath();
+		if (!folder) {
+			return;
+		}
+		const text = readNote(folder, payload.name);
+		if (text !== null) {
+			server?.send({ type: 'note', name: payload.name, text });
+		}
+		return;
+	}
+
+	if (payload.type === 'note-save' && typeof payload.name === 'string' && typeof payload.text === 'string') {
+		const folder = folderPath();
+		if (folder) {
+			writeNote(folder, payload.name, payload.text);
+		}
+		return;
+	}
+
+	if (payload.type === 'note-rename' && typeof payload.from === 'string' && typeof payload.name === 'string') {
+		const folder = folderPath();
+		if (!folder) {
+			return;
+		}
+		const renamed = renameNote(folder, payload.from, payload.name);
+		pushNotes();
+		if (renamed) {
+			server?.send({ type: 'note-renamed', from: payload.from, name: renamed });
+		} else {
+			sendLog('notes', 'could not rename note', 'error');
+		}
+		return;
+	}
+
+	if (payload.type === 'note-delete' && typeof payload.name === 'string') {
+		const folder = folderPath();
+		if (!folder) {
+			return;
+		}
+		if (deleteNote(folder, payload.name)) {
+			server?.send({ type: 'note-deleted', name: payload.name });
+			pushNotes();
+		} else {
+			sendLog('notes', 'could not delete note', 'error');
+		}
 		return;
 	}
 
@@ -315,6 +389,11 @@ function describeError(error: unknown, fallback: string): string {
 export function activate(context: vscode.ExtensionContext) {
 	settings = new SettingsStore(context.globalState);
 	void loadGit();
+
+	const workspaceFolder = folderPath();
+	if (workspaceFolder) {
+		ensureExcluded(workspaceFolder);
+	}
 
 	const openCockpit = vscode.commands.registerCommand('orion.openCockpit', async () => {
 		if (!server) {

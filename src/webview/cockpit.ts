@@ -109,22 +109,16 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 		<header class="zone-head">
 			<span class="zone-title">Notes</span>
 			<span class="head-spacer"></span>
-			<button class="ghost-btn" type="button">+ New</button>
+			<button class="ghost-btn" id="note-new" type="button">+ New</button>
 		</header>
 		<div class="notes-body">
-			<div class="note-list">
-				<div class="note-item is-active">notes.md</div>
-				<div class="note-item">bugs.md</div>
-				<div class="note-item">ideas.md</div>
-			</div>
+			<div class="note-list" id="note-list"></div>
 			<div class="note-editor">
-				<div class="note-name">notes.md</div>
-				<div class="note-text">
-					<p># Session</p>
-					<p>- fixed the push flow</p>
-					<p>- stage / unstage feels good</p>
-					<p>- next: real git status</p>
+				<div class="note-head">
+					<input class="note-name" id="note-name" type="text" spellcheck="false" autocomplete="off" />
+					<button class="ghost-btn" id="note-delete" type="button">delete</button>
 				</div>
+				<textarea class="note-text" id="note-text" spellcheck="false"></textarea>
 			</div>
 		</div>
 	</section>
@@ -156,6 +150,17 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 	</div>
 
 </div>
+
+<div class="modal-backdrop" id="modal" hidden>
+	<div class="modal">
+		<div class="modal-text" id="modal-text"></div>
+		<div class="modal-actions">
+			<button class="modal-btn" id="modal-cancel" type="button">cancel</button>
+			<button class="modal-btn is-danger" id="modal-ok" type="button">ok</button>
+		</div>
+	</div>
+</div>
+
 <script src="${options.scriptHref}" defer></script>
 </body>
 </html>`;
