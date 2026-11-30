@@ -162,6 +162,8 @@ const el = {
 	unstagedCount: document.getElementById('unstaged-count'),
 	stagedCount: document.getElementById('staged-count'),
 	pushCount: document.getElementById('push-count'),
+	stageAll: document.getElementById('stage-all'),
+	unstageAll: document.getElementById('unstage-all'),
 };
 
 let stagedCount = 0;
@@ -191,9 +193,14 @@ function renderGit(state) {
 	stagedCount = state.staged.length;
 	aheadCount = state.ahead;
 	hasUpstream = Boolean(state.upstream);
+	el.stageAll.disabled = state.unstaged.length === 0;
+	el.unstageAll.disabled = state.staged.length === 0;
 	updateCommitButton();
 	updatePushButton();
 }
+
+el.stageAll.addEventListener('click', () => send({ type: 'stage-all' }));
+el.unstageAll.addEventListener('click', () => send({ type: 'unstage-all' }));
 
 function renderList(container, files, action, kind) {
 	container.replaceChildren(...files.map((file) => buildRow(file, action, kind)));

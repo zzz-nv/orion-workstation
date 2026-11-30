@@ -76,7 +76,7 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 					<span>Unstaged</span>
 					<span class="count" id="unstaged-count">0</span>
 					<span class="head-spacer"></span>
-					<button class="ghost-btn" type="button">Stage all</button>
+					<button class="ghost-btn" id="stage-all" type="button">Stage all</button>
 				</div>
 				<div class="glist-body" id="unstaged"></div>
 			</div>
@@ -86,7 +86,7 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 					<span>Staged</span>
 					<span class="count" id="staged-count">0</span>
 					<span class="head-spacer"></span>
-					<button class="ghost-btn" type="button">Unstage all</button>
+					<button class="ghost-btn" id="unstage-all" type="button">Unstage all</button>
 				</div>
 				<div class="glist-body" id="staged"></div>
 			</div>

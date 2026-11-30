@@ -192,6 +192,19 @@ export async function checkoutBranch(root: string, name: string, remote: boolean
 	await runGit(root, hasLocal ? ['checkout', localName] : ['checkout', '--track', name]);
 }
 
+export async function stageAll(root: string): Promise<void> {
+	await runGit(root, ['add', '-A']);
+}
+
+export async function unstageAll(root: string): Promise<void> {
+	try {
+		await runGit(root, ['reset', '-q']);
+	} catch {
+		// Unborn branch: drop everything from the index instead.
+		await runGit(root, ['rm', '-r', '--cached', '--ignore-unmatch', '.']);
+	}
+}
+
 export async function commitChanges(root: string, message: string): Promise<void> {
 	await runGit(root, ['commit', '-m', message]);
 }

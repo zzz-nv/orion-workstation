@@ -2,7 +2,7 @@ import { spawn } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { buildGitState, checkoutBranch, commitChanges, commitCount, emptyGitState, getGitApi, GitRepository, listBranches, pushChanges, shortHead, stageFile, unstageFile } from './git';
+import { buildGitState, checkoutBranch, commitChanges, commitCount, emptyGitState, getGitApi, GitRepository, listBranches, pushChanges, shortHead, stageAll, stageFile, unstageAll, unstageFile } from './git';
 import { OrionServer, startServer } from './server';
 import { createNote, deleteNote, ensureExcluded, listNotes, readNote, renameNote, writeNote } from './notes';
 import { SettingsStore } from './settings';
@@ -293,6 +293,24 @@ function handleMessage(message: unknown) {
 		queueGit(async () => {
 			try {
 				await action(root, relativePath);
+			} catch (error) {
+				sendLog('git', describeError(error, 'git action failed'), 'error');
+			}
+			await refreshGit();
+		});
+		return;
+	}
+
+	if (payload.type === 'stage-all' || payload.type === 'unstage-all') {
+		if (!repo) {
+			return;
+		}
+		const root = repo.rootUri.fsPath;
+		const action = payload.type === 'stage-all' ? stageAll : unstageAll;
+
+		queueGit(async () => {
+			try {
+				await action(root);
 			} catch (error) {
 				sendLog('git', describeError(error, 'git action failed'), 'error');
 			}

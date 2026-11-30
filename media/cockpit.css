@@ -399,10 +399,6 @@ button {
 	user-select: none;
 }
 
-.gfile:hover {
-	background: var(--raised);
-}
-
 .st {
 	font-family: var(--mono);
 	font-size: 0.95em;
@@ -444,17 +440,13 @@ button {
 	height: 1.8em;
 	padding: 0;
 	line-height: 1;
-	color: var(--faint);
-	font-size: 1em;
-}
-
-.gfile:hover .gact {
 	color: var(--dim);
+	font-size: 1em;
 }
 
 .gact:hover {
 	color: var(--text);
-	background: var(--raised);
+	background: var(--line);
 }
 
 .commit-bar {
