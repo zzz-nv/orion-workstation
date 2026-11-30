@@ -4,9 +4,9 @@
 	--panel-2: #11151a;
 	--line: #1d232b;
 	--line-soft: #171c22;
-	--text: #dfe4ea;
-	--dim: #737d8a;
-	--faint: #4b535e;
+	--text: #ccd3dd;
+	--dim: #838c99;
+	--faint: #565f69;
 	--accent: #7aa2f7;
 	--green: #6fbf73;
 	--amber: #d9a45b;
@@ -55,8 +55,8 @@ button {
 	display: grid;
 	gap: 1px;
 	background: var(--line-soft);
-	grid-template-columns: 19em minmax(24em, 1fr) 34em;
-	grid-template-rows: minmax(0, 1fr) 17em 3.8em;
+	grid-template-columns: 19em minmax(24em, 1fr) 37em;
+	grid-template-rows: minmax(0, 1fr) 17em 4.8em;
 	grid-template-areas:
 		"servers notes git"
 		"output output output"
@@ -79,7 +79,7 @@ button {
 .zone-cmd {
 	grid-area: cmd;
 	background: var(--panel-2);
-	padding: 0.3em 1.1em;
+	padding: 0.3em 1.4em 0.5em;
 	justify-content: center;
 	gap: 0.1em;
 }
@@ -105,17 +105,16 @@ button {
 	align-items: center;
 	gap: 0.7em;
 	height: 2.7em;
-	padding: 0 0.9em 0 1.1em;
+	padding: 0 1.4em 0 1.4em;
 	flex: 0 0 2.7em;
-	border-bottom: 1px solid var(--line);
 }
 
 .zone-title {
-	font-size: 0.85em;
-	font-weight: 600;
+	font-size: 0.8em;
+	font-weight: 700;
 	letter-spacing: 0.09em;
 	text-transform: uppercase;
-	color: var(--dim);
+	color: var(--text);
 }
 
 .head-spacer {
@@ -153,18 +152,18 @@ button {
 }
 
 .ghost-btn {
-	background: none;
+	background: var(--raised);
 	border: 0;
-	padding: 0.3em 0.55em;
-	border-radius: 4px;
+	padding: 0.3em 0.6em;
+	border-radius: 5px;
 	color: var(--dim);
-	font-size: 0.88em;
+	font-size: 0.82em;
 	white-space: nowrap;
 }
 
 .ghost-btn:hover {
 	color: var(--text);
-	background: #1a2027;
+	filter: brightness(1.3);
 }
 
 .ghost-btn:disabled {
@@ -188,7 +187,7 @@ button {
 
 .icon-btn:hover {
 	color: var(--text);
-	background: #1a2027;
+	filter: brightness(1.3);
 }
 
 .icon-btn.is-muted {
@@ -203,8 +202,7 @@ button {
 	align-items: center;
 	gap: 0.8em;
 	height: 3.2em;
-	padding: 0 0.8em 0 1.1em;
-	border-bottom: 1px solid var(--line-soft);
+	padding: 0 1.4em 0 1.4em;
 }
 
 .server-name {
@@ -270,7 +268,7 @@ button {
 .branch-pop {
 	position: absolute;
 	top: 2.9em;
-	left: 0.9em;
+	left: 1.2em;
 	width: 18em;
 	max-height: 16em;
 	overflow-y: auto;
@@ -288,7 +286,7 @@ button {
 	text-align: left;
 	background: none;
 	border: 0;
-	padding: 0.5em 1em;
+	padding: 0.5em 1.2em;
 	font-family: var(--mono);
 	font-size: 0.9em;
 	color: var(--dim);
@@ -299,7 +297,7 @@ button {
 }
 
 .branch-row:hover {
-	background: #161c23;
+	background: var(--raised);
 	color: var(--text);
 }
 
@@ -333,7 +331,7 @@ button {
 
 .pill-btn:hover {
 	border-color: #2f3946;
-	background: #171d24;
+	background: var(--raised);
 }
 
 .pill-btn:disabled {
@@ -353,6 +351,7 @@ button {
 	min-height: 0;
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: 1.6em;
 }
 
 .glist {
@@ -362,19 +361,16 @@ button {
 	min-height: 0;
 }
 
-.glist + .glist {
-	border-left: 1px solid var(--line-soft);
-}
-
 .glist-head {
 	display: flex;
 	align-items: center;
 	gap: 0.5em;
 	height: 2.5em;
-	padding: 0 0.6em 0 1.1em;
+	padding: 0 1em 0 1.4em;
 	flex: 0 0 2.5em;
-	border-bottom: 1px solid var(--line-soft);
 	font-size: 0.92em;
+	font-weight: 600;
+	letter-spacing: 0.02em;
 	color: var(--dim);
 }
 
@@ -398,13 +394,13 @@ button {
 	align-items: center;
 	gap: 0.55em;
 	height: 2.5em;
-	padding: 0 0.5em 0 1.1em;
+	padding: 0 0.9em 0 1.4em;
 	cursor: pointer;
 	user-select: none;
 }
 
 .gfile:hover {
-	background: #161c23;
+	background: var(--raised);
 }
 
 .st {
@@ -458,7 +454,7 @@ button {
 
 .gact:hover {
 	color: var(--text);
-	background: #232b35;
+	background: var(--raised);
 }
 
 .commit-bar {
@@ -467,8 +463,7 @@ button {
 	gap: 0.7em;
 	flex: 0 0 3.8em;
 	height: 3.8em;
-	padding: 0 0.8em 0 1.1em;
-	border-top: 1px solid var(--line);
+	padding: 0 1.4em 0 1.4em;
 }
 
 .commit-msg {
@@ -485,8 +480,16 @@ button {
 	outline: none;
 }
 
-.commit-msg:focus {
-	border-color: #2f3946;
+.commit-msg::placeholder {
+	color: var(--faint);
+}
+
+.auto-push {
+	flex: 0 0 auto;
+	display: flex;
+	align-items: center;
+	gap: 0.5em;
+	margin-left: 0.6em;
 }
 
 .commit-msg::placeholder {
@@ -516,14 +519,6 @@ button {
 	opacity: 0.4;
 	cursor: default;
 	background: var(--accent);
-}
-
-.auto-push {
-	flex: 0 0 auto;
-	display: flex;
-	align-items: center;
-	gap: 0.5em;
-	margin-left: 0.6em;
 }
 
 .auto-push-label {
@@ -621,7 +616,7 @@ button {
 
 .modal-btn:hover {
 	border-color: #2f3946;
-	background: #171d24;
+	background: var(--raised);
 }
 
 .modal-btn.is-danger {
@@ -642,17 +637,17 @@ button {
 	min-height: 0;
 	display: grid;
 	grid-template-columns: 12em minmax(0, 1fr);
+	gap: 0.8em;
 }
 
 .note-list {
-	border-right: 1px solid var(--line-soft);
 	overflow-y: auto;
 	scrollbar-gutter: stable;
 	padding: 0.5em 0;
 }
 
 .note-item {
-	padding: 0.5em 1em;
+	padding: 0.5em 1.2em;
 	font-size: 0.95em;
 	color: var(--dim);
 	white-space: nowrap;
@@ -663,12 +658,12 @@ button {
 
 .note-item:hover {
 	color: var(--text);
-	background: #161c23;
+	background: var(--raised);
 }
 
 .note-item.is-active {
 	color: var(--text);
-	background: #171e26;
+	background: var(--raised);
 	box-shadow: inset 2px 0 0 var(--accent);
 }
 
@@ -709,8 +704,7 @@ button {
 	align-items: center;
 	gap: 0.6em;
 	flex: 0 0 auto;
-	padding: 0.55em 0.9em 0.45em;
-	border-bottom: 1px solid var(--line-soft);
+	padding: 0.55em 1.2em 0.45em;
 }
 
 .note-text {
@@ -721,7 +715,7 @@ button {
 	border: 0;
 	outline: none;
 	resize: none;
-	padding: 0.9em 1.1em;
+	padding: 0.9em 1.2em;
 	line-height: 1.75;
 	font-family: inherit;
 	font-size: 1em;
@@ -758,7 +752,7 @@ button {
 
 .chip.is-on {
 	color: var(--text);
-	background: #1a212a;
+	background: var(--raised);
 	border-color: var(--line);
 }
 
@@ -772,7 +766,11 @@ button {
 	display: grid;
 	grid-template-columns: 4em minmax(0, 1fr);
 	gap: 0.8em;
-	padding: 0.2em 1.1em;
+	padding: 0.2em 1.4em;
+}
+
+.out-line.is-cont .src {
+	visibility: hidden;
 }
 
 .src {
@@ -799,6 +797,10 @@ button {
 
 .msg.is-error {
 	color: var(--red);
+}
+
+.msg.is-stderr {
+	color: #c99a9e;
 }
 
 .url {
@@ -836,11 +838,41 @@ button {
 	color: var(--green);
 }
 
+.cmd-status.is-run {
+	color: var(--dim);
+}
+
+.cmd-status.is-err {
+	color: var(--red);
+}
+
 .cmd-input {
 	display: flex;
 	align-items: center;
 	gap: 0.6em;
-	height: 2em;
+	height: 2.6em;
+	cursor: text;
+	padding: 0 0.5em;
+	margin: 0 -0.5em;
+}
+
+.cmd-root {
+	flex: 0 0 auto;
+	max-width: 13em;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-family: var(--mono);
+	font-size: 0.9em;
+	line-height: 1.9em;
+	color: var(--dim);
+	background: var(--raised);
+	border-radius: 4px;
+	padding: 0 0.55em;
+}
+
+.cmd-root:empty {
+	display: none;
 }
 
 .prompt {
@@ -853,15 +885,15 @@ button {
 .cmd-input input {
 	flex: 1 1 auto;
 	min-width: 0;
-	height: 1.85em;
+	height: 2.4em;
 	background: transparent;
 	border: 0;
 	outline: none;
+	caret-color: var(--accent);
 	color: var(--text);
 	font-family: var(--mono);
-	font-size: 1em;
+	font-size: 1.05em;
 }
-
 .cmd-input input::placeholder {
 	color: var(--faint);
 }

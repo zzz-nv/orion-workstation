@@ -6,6 +6,7 @@ import { buildGitState, checkoutBranch, commitChanges, commitCount, emptyGitStat
 import { OrionServer, startServer } from './server';
 import { createNote, deleteNote, ensureExcluded, listNotes, readNote, renameNote, writeNote } from './notes';
 import { SettingsStore } from './settings';
+import { looksLikeServer, runCommand, RunningCommand } from './runner';
 import { resolveThemeSurfaces } from './theme';
 
 let server: OrionServer | undefined;
@@ -17,6 +18,7 @@ let gitTimer: NodeJS.Timeout | undefined;
 let pollTimer: NodeJS.Timeout | undefined;
 let lastSent = '';
 let commitWithPushRunning = false;
+let activeRun: RunningCommand | undefined;
 
 /** All git writes go through this queue so add/commit/push never collide on the index lock. */
 let gitQueue: Promise<unknown> = Promise.resolve();
@@ -143,11 +145,16 @@ function pushNotes() {
 	server?.send({ type: 'notes', list: folder ? listNotes(folder) : [] });
 }
 
+function pushCwd() {
+	const folder = vscode.workspace.workspaceFolders?.[0];
+	server?.send({ type: 'cwd', name: folder ? folder.name : '' });
+}
+
 function handleMessage(message: unknown) {
 	if (!message || typeof message !== 'object') {
 		return;
 	}
-	const payload = message as { type?: string; path?: unknown; message?: unknown; push?: unknown; branch?: unknown; remote?: unknown; key?: unknown; value?: unknown; name?: unknown; text?: unknown; from?: unknown };
+	const payload = message as { type?: string; path?: unknown; message?: unknown; push?: unknown; branch?: unknown; remote?: unknown; key?: unknown; value?: unknown; name?: unknown; text?: unknown; from?: unknown; command?: unknown };
 
 	if (payload.type === 'ready') {
 		// A new window must always receive a full snapshot, even if the state
@@ -155,8 +162,47 @@ function handleMessage(message: unknown) {
 		lastSent = '';
 		pushSettings();
 		pushTheme();
+		pushCwd();
 		pushGit();
 		pushNotes();
+		return;
+	}
+
+	if (payload.type === 'run' && typeof payload.command === 'string') {
+		const folder = folderPath();
+		const command = payload.command.trim();
+
+		if (!folder || !command) {
+			return;
+		}
+
+		if (activeRun) {
+			sendLog('cmd', 'a command is already running', 'error');
+			server?.send({ type: 'run-refused' });
+			return;
+		}
+
+		if (looksLikeServer(command)) {
+			sendLog('cmd', `${command} is a server \u2014 start it from Servers`, 'error');
+			server?.send({ type: 'run-refused' });
+			return;
+		}
+
+		server?.send({ type: 'run-start', command });
+		activeRun = runCommand(folder, command, {
+			onLine: (line, stream) => sendLog('cmd', line, stream === 'err' ? 'stderr' : 'plain'),
+			onExit: (code) => {
+				activeRun = undefined;
+				server?.send({ type: 'run-end', code });
+			},
+		});
+		return;
+	}
+
+	if (payload.type === 'run-cancel') {
+		activeRun?.cancel();
+		activeRun = undefined;
+		server?.send({ type: 'run-end', code: null });
 		return;
 	}
 
@@ -375,7 +421,7 @@ async function pushNow(root: string): Promise<void> {
 	}
 }
 
-function sendLog(source: string, text: string, tone: 'ok' | 'error' | 'plain' = 'plain') {
+function sendLog(source: string, text: string, tone: 'ok' | 'error' | 'plain' | 'stderr' = 'plain') {
 	server?.send({ type: 'log', source, text, tone });
 }
 
@@ -423,6 +469,7 @@ export function activate(context: vscode.ExtensionContext) {
 	context.subscriptions.push(
 		openCockpit,
 		vscode.window.onDidChangeActiveColorTheme(() => pushTheme()),
+		vscode.workspace.onDidChangeWorkspaceFolders(() => pushCwd()),
 		vscode.workspace.onDidChangeConfiguration((event) => {
 			if (event.affectsConfiguration('workbench.colorTheme')) {
 				pushTheme();

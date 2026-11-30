@@ -110,13 +110,13 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 			<span class="zone-title">Notes</span>
 			<span class="head-spacer"></span>
 			<button class="ghost-btn" id="note-new" type="button">+ New</button>
+			<button class="ghost-btn" id="note-delete" type="button">delete</button>
 		</header>
 		<div class="notes-body">
 			<div class="note-list" id="note-list"></div>
 			<div class="note-editor">
 				<div class="note-head">
 					<input class="note-name" id="note-name" type="text" spellcheck="false" autocomplete="off" />
-					<button class="ghost-btn" id="note-delete" type="button">delete</button>
 				</div>
 				<textarea class="note-text" id="note-text" spellcheck="false"></textarea>
 			</div>
@@ -140,12 +140,13 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 
 	<div class="zone zone-cmd">
 		<div class="cmd-last">
-			<span class="cmd-echo">&rsaquo; npm install</span>
-			<span class="cmd-status is-ok">&#10003; 4.2s</span>
+			<span class="cmd-echo" id="cmd-echo">&rsaquo;</span>
+			<span class="cmd-status" id="cmd-status"></span>
 		</div>
 		<div class="cmd-input">
+			<span class="cmd-root" id="cmd-root"></span>
 			<span class="prompt">&rsaquo;</span>
-			<input type="text" placeholder="run a command&hellip;" spellcheck="false" autocomplete="off" />
+			<input id="cmd-field" type="text" placeholder="run a command&hellip;" spellcheck="false" autocomplete="off" />
 		</div>
 	</div>
 

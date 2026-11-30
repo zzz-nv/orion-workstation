@@ -37,6 +37,9 @@ function applyTheme(surfaces) {
 	root.style.setProperty('--panel-2', surfaces.panel2);
 	root.style.setProperty('--line', surfaces.line);
 	root.style.setProperty('--line-soft', withAlpha(surfaces.line, 0.55) || surfaces.line);
+
+	// Hierarchy from the theme instead of borders: one step down for rails and
+	// the output band, one step up for hovers and the active row.
 	root.style.setProperty('--sunken', darken(surfaces.panel, 0.06) || surfaces.panel);
 	root.style.setProperty('--raised', lighten(surfaces.panel2, 0.06) || surfaces.panel2);
 }
@@ -111,9 +114,18 @@ function handleMessage(message) {
 	} else if (message.type === 'settings') {
 		pushAfterCommit = Boolean(message.state && message.state.autoPush);
 		renderPushToggle();
+	} else if (message.type === 'cwd') {
+		cmdRoot.textContent = message.name || '';
+	} else if (message.type === 'run-start') {
+		startRunUi(message.command);
+	} else if (message.type === 'run-end') {
+		endRunUi(message.code);
+	} else if (message.type === 'run-refused') {
+		setRunStatus('refused', 'err');
 	} else if (message.type === 'theme') {
 		applyTheme(message.surfaces);
-	} else if (message.type === 'notes') {		renderNotes(message.list);
+	} else if (message.type === 'notes') {
+		renderNotes(message.list);
 	} else if (message.type === 'note') {
 		showNote(message.name, message.text);
 	} else if (message.type === 'note-renamed') {
@@ -442,6 +454,73 @@ document.addEventListener('keydown', (event) => {
 	}
 });
 
+/* ---------- terminal ---------- */
+
+const cmdField = document.getElementById('cmd-field');
+const cmdEcho = document.getElementById('cmd-echo');
+const cmdStatus = document.getElementById('cmd-status');
+const cmdRoot = document.getElementById('cmd-root');
+let running = false;
+let runTick = undefined;
+let runStarted = 0;
+
+function setRunStatus(text, tone) {
+	cmdStatus.textContent = text;
+	cmdStatus.className = 'cmd-status' + (tone ? ' is-' + tone : '');
+}
+
+function startRunUi(command) {
+	running = true;
+	runStarted = Date.now();
+	cmdEcho.textContent = '\u203a ' + command;
+	cmdField.value = '';
+	cmdField.readOnly = true;
+	setRunStatus('running', 'run');
+
+	clearInterval(runTick);
+	runTick = setInterval(() => {
+		setRunStatus(Math.round((Date.now() - runStarted) / 1000) + 's', 'run');
+	}, 250);
+}
+
+function endRunUi(code) {
+	running = false;
+	clearInterval(runTick);
+	runTick = undefined;
+	cmdField.readOnly = false;
+
+	const seconds = ((Date.now() - runStarted) / 1000).toFixed(1) + 's';
+	if (code === 0) {
+		setRunStatus('\u2713 ' + seconds, 'ok');
+	} else if (code === null) {
+		setRunStatus('cancelled', 'err');
+	} else {
+		setRunStatus('\u2717 exit ' + code + ' \u00b7 ' + seconds, 'err');
+	}
+
+	cmdField.focus();
+}
+
+document.querySelector('.zone-cmd').addEventListener('click', () => {
+	cmdField.focus();
+});
+
+cmdField.addEventListener('keydown', (event) => {	if (running) {
+		if (event.ctrlKey && (event.key === 'c' || event.key === 'C')) {
+			event.preventDefault();
+			send({ type: 'run-cancel' });
+		}
+		return;
+	}
+
+	if (event.key === 'Enter') {
+		const command = cmdField.value.trim();
+		if (command) {
+			send({ type: 'run', command });
+		}
+	}
+});
+
 /* ---------- commit ---------- */
 
 const commitInput = document.getElementById('commit-msg');
@@ -516,15 +595,19 @@ const outBody = document.getElementById('out-body');
 const MAX_LINES = 500;
 
 function appendLog(line) {
+	const continues = line.source === 'cmd' && lastLogSource === 'cmd';
+	lastLogSource = line.source;
+
 	const row = document.createElement('div');
-	row.className = 'out-line';
+	row.className = 'out-line' + (continues ? ' is-cont' : '');
 
 	const source = document.createElement('span');
 	source.className = 'src src-' + (line.source || 'cmd');
 	source.textContent = line.source || 'cmd';
 
 	const text = document.createElement('span');
-	text.className = 'msg' + (line.tone === 'error' ? ' is-error' : '');
+	text.className =
+		'msg' + (line.tone === 'error' ? ' is-error' : '') + (line.tone === 'stderr' ? ' is-stderr' : '');
 	text.textContent = line.text;
 
 	row.append(source, text);
@@ -536,8 +619,11 @@ function appendLog(line) {
 	outBody.scrollTop = outBody.scrollHeight;
 }
 
+let lastLogSource = '';
+
 document.getElementById('clear-output').addEventListener('click', () => {
 	outBody.replaceChildren();
+	lastLogSource = '';
 });
 
 renderPushToggle();
