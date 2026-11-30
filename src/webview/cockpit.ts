@@ -133,7 +133,8 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 				<button class="chip" type="button">cmd</button>
 			</div>
 			<span class="head-spacer"></span>
-			<button class="ghost-btn" type="button" id="clear-output">Clear</button>
+			<button class="ghost-btn" id="clear-output" type="button">Clear</button>
+			<button class="ghost-btn" id="reset-output" type="button">reset terminal</button>
 		</header>
 		<div class="zone-body out-body" id="out-body"></div>
 	</section>

@@ -663,6 +663,24 @@ document.getElementById('clear-output').addEventListener('click', () => {
 	lastLogSource = '';
 });
 
+document.getElementById('reset-output').addEventListener('click', async () => {
+	const ok = await confirmAction('Reset the terminal? This clears the log and the prompt.', 'reset');
+	if (!ok) {
+		return;
+	}
+
+	outBody.replaceChildren();
+	lastLogSource = '';
+
+	if (!running) {
+		cmdEcho.textContent = '\u203a';
+		setRunStatus('', '');
+		cmdField.value = '';
+		updateFakeCaret();
+		cmdField.focus();
+	}
+});
+
 renderPushToggle();
 
 updateFakeCaret();
