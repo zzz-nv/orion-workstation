@@ -6,6 +6,7 @@ import { buildGitState, checkoutBranch, commitChanges, commitCount, emptyGitStat
 import { OrionServer, startServer } from './server';
 import { createNote, deleteNote, ensureExcluded, listNotes, readNote, renameNote, writeNote } from './notes';
 import { SettingsStore } from './settings';
+import { resolveThemeSurfaces } from './theme';
 
 let server: OrionServer | undefined;
 let settings: SettingsStore | undefined;
@@ -129,6 +130,10 @@ function pushSettings() {
 	server?.send({ type: 'settings', state: settings?.get() });
 }
 
+function pushTheme() {
+	server?.send({ type: 'theme', surfaces: resolveThemeSurfaces() });
+}
+
 function folderPath(): string | undefined {
 	return vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
 }
@@ -149,6 +154,7 @@ function handleMessage(message: unknown) {
 		// is identical to what a previous window received.
 		lastSent = '';
 		pushSettings();
+		pushTheme();
 		pushGit();
 		pushNotes();
 		return;
@@ -414,7 +420,15 @@ export function activate(context: vscode.ExtensionContext) {
 		openWindow(server.url);
 	});
 
-	context.subscriptions.push(openCockpit);
+	context.subscriptions.push(
+		openCockpit,
+		vscode.window.onDidChangeActiveColorTheme(() => pushTheme()),
+		vscode.workspace.onDidChangeConfiguration((event) => {
+			if (event.affectsConfiguration('workbench.colorTheme')) {
+				pushTheme();
+			}
+		})
+	);
 }
 
 export function deactivate() {

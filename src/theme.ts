@@ -1,0 +1,85 @@
+import * as fs from 'fs';
+import * as path from 'path';
+import * as vscode from 'vscode';
+
+export interface ThemeSurfaces {
+	bg: string;
+	panel: string;
+	panel2: string;
+	line: string;
+}
+
+interface ThemeContribution {
+	label?: string;
+	path?: string;
+}
+
+/**
+ * Reads the active theme's surface colors so the cockpit matches the editor.
+ * Only dark themes are followed: our text and accents are fixed, so light
+ * surfaces would be unreadable.
+ */
+export function resolveThemeSurfaces(): ThemeSurfaces | null {
+	if (vscode.window.activeColorTheme.kind !== vscode.ColorThemeKind.Dark) {
+		return null;
+	}
+
+	const label = vscode.workspace.getConfiguration('workbench').get<string>('colorTheme');
+	if (!label) {
+		return null;
+	}
+
+	for (const extension of vscode.extensions.all) {
+		const themes = (extension.packageJSON?.contributes?.themes ?? []) as ThemeContribution[];
+
+		for (const theme of themes) {
+			if (!theme.label || !theme.path || theme.label.toLowerCase() !== label.toLowerCase()) {
+				continue;
+			}
+
+			const file = path.join(extension.extensionUri.fsPath, theme.path);
+			const colors = readThemeFile(file, 0);
+			if (!colors) {
+				return null;
+			}
+
+			const bg = colors['editor.background'];
+			if (!bg) {
+				return null;
+			}
+
+			const panel = colors['sideBar.background'] ?? bg;
+			const panel2 = colors['panel.background'] ?? panel;
+			const line = colors['panel.border'] ?? colors['editorGroup.border'] ?? panel2;
+
+			return { bg, panel, panel2, line };
+		}
+	}
+
+	return null;
+}
+
+function readThemeFile(file: string, depth: number): Record<string, string> | null {
+	if (depth > 4) {
+		return null;
+	}
+
+	let parsed: { include?: unknown; colors?: unknown };
+	try {
+		parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+	} catch {
+		return null;
+	}
+
+	let base: Record<string, string> = {};
+	if (typeof parsed.include === 'string') {
+		let includePath = path.resolve(path.dirname(file), parsed.include);
+		if (!fs.existsSync(includePath) && !includePath.toLowerCase().endsWith('.json')) {
+			includePath = `${includePath}.json`;
+		}
+		base = readThemeFile(includePath, depth + 1) ?? {};
+	}
+
+	const own = (parsed.colors ?? {}) as Record<string, string>;
+	return { ...base, ...own };
+}

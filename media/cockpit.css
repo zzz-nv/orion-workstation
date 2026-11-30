@@ -12,6 +12,8 @@
 	--amber: #d9a45b;
 	--red: #e06c75;
 	--mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+	--sunken: #0b0e11;
+	--raised: #171c23;
 	color-scheme: dark;
 }
 
@@ -73,7 +75,7 @@ button {
 .zone-servers { grid-area: servers; }
 .zone-git { grid-area: git; background: var(--panel-2); }
 .zone-notes { grid-area: notes; }
-.zone-output { grid-area: output; }
+.zone-output { grid-area: output; background: var(--sunken); }
 .zone-cmd {
 	grid-area: cmd;
 	background: var(--panel-2);
