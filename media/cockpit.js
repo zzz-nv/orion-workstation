@@ -103,6 +103,7 @@ function handleMessage(message) {
 		appendLog(message);
 	} else if (message.type === 'commit-done') {
 		committing = false;
+		commitPushing = false;
 		pushing = false;
 		if (message.ok) {
 			commitInput.value = '';
@@ -573,6 +574,7 @@ const pushButton = document.getElementById('push-btn');
 const pushToggle = document.getElementById('push-toggle');
 let committing = false;
 let pushing = false;
+let commitPushing = false;
 let aheadCount = 0;
 let hasUpstream = false;
 let pushAfterCommit = false;
@@ -599,7 +601,9 @@ function submitCommit() {
 		return;
 	}
 	committing = true;
+	commitPushing = pushAfterCommit;
 	updateCommitButton();
+	updatePushButton();
 	send({ type: 'commit', message, push: pushAfterCommit });
 }
 
@@ -618,7 +622,7 @@ pushToggle.addEventListener('click', () => {
 });
 
 function updatePushButton() {
-	pushButton.disabled = pushing || (aheadCount === 0 && hasUpstream);
+	pushButton.disabled = pushing || commitPushing || (aheadCount === 0 && hasUpstream);
 	pushButton.firstChild.textContent = pushing ? 'Pushing ' : 'Push ';
 }
 

@@ -171,6 +171,7 @@ button {
 	cursor: default;
 	background: none;
 	color: var(--dim);
+	pointer-events: none;
 }
 
 .icon-btn {
@@ -338,6 +339,7 @@ button {
 	opacity: 0.4;
 	cursor: default;
 	background: none;
+	pointer-events: none;
 }
 
 .badge {
@@ -507,6 +509,7 @@ button {
 	opacity: 0.4;
 	cursor: default;
 	background: var(--accent);
+	pointer-events: none;
 }
 
 .auto-push-label {
