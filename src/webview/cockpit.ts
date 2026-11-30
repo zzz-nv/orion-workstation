@@ -110,7 +110,7 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 			<span class="zone-title">Notes</span>
 			<span class="head-spacer"></span>
 			<button class="ghost-btn" id="note-new" type="button">+ New</button>
-			<button class="ghost-btn" id="note-delete" type="button">delete</button>
+			<button class="ghost-btn" id="note-delete" type="button">Delete</button>
 		</header>
 		<div class="notes-body">
 			<div class="note-list" id="note-list"></div>
@@ -134,7 +134,7 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 			</div>
 			<span class="head-spacer"></span>
 			<button class="ghost-btn" id="clear-output" type="button">Clear</button>
-			<button class="ghost-btn" id="reset-output" type="button">reset terminal</button>
+			<button class="ghost-btn" id="reset-output" type="button">Reset terminal</button>
 		</header>
 		<div class="zone-body out-body" id="out-body"></div>
 	</section>
@@ -161,8 +161,8 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 	<div class="modal">
 		<div class="modal-text" id="modal-text"></div>
 		<div class="modal-actions">
-			<button class="modal-btn" id="modal-cancel" type="button">cancel</button>
-			<button class="modal-btn is-danger" id="modal-ok" type="button">ok</button>
+			<button class="modal-btn" id="modal-cancel" type="button">Cancel</button>
+			<button class="modal-btn is-danger" id="modal-ok" type="button">Ok</button>
 		</div>
 	</div>
 </div>

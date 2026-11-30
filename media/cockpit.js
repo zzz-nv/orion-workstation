@@ -405,7 +405,7 @@ noteDelete.addEventListener('click', async () => {
 	if (!currentNote) {
 		return;
 	}
-	const ok = await confirmAction('Delete ' + currentNote + '? This cannot be undone.', 'delete');
+	const ok = await confirmAction('Delete ' + currentNote + '? This cannot be undone.', 'Delete');
 	if (ok) {
 		send({ type: 'note-delete', name: currentNote });
 	}
@@ -664,7 +664,7 @@ document.getElementById('clear-output').addEventListener('click', () => {
 });
 
 document.getElementById('reset-output').addEventListener('click', async () => {
-	const ok = await confirmAction('Reset the terminal? This clears the log and the prompt.', 'reset');
+	const ok = await confirmAction('Reset the terminal? This clears the log and the prompt.', 'Reset');
 	if (!ok) {
 		return;
 	}
