@@ -492,10 +492,6 @@ button {
 	margin-left: 0.6em;
 }
 
-.commit-msg::placeholder {
-	color: var(--faint);
-}
-
 .primary-btn {
 	flex: 0 0 auto;
 	height: 2.5em;
@@ -849,7 +845,7 @@ button {
 .cmd-input {
 	display: flex;
 	align-items: center;
-	gap: 0.6em;
+	gap: 0.35em;
 	height: 2.6em;
 	cursor: text;
 	padding: 0 0.5em;
@@ -857,21 +853,55 @@ button {
 }
 
 .cmd-root {
-	flex: 0 0 auto;
-	max-width: 13em;
+	flex: 0 1 auto;
+	max-width: 60%;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 	font-family: var(--mono);
-	font-size: 0.9em;
-	line-height: 1.9em;
+	font-size: 0.95em;
 	color: var(--dim);
-	background: var(--raised);
-	border-radius: 4px;
-	padding: 0 0.55em;
 }
 
 .cmd-root:empty {
+	display: none;
+}
+
+.cmd-line {
+	position: relative;
+	display: flex;
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.fake-caret {
+	position: absolute;
+	left: 0.05em;
+	top: 50%;
+	width: 0.62em;
+	height: 1.3em;
+	margin-top: -0.65em;
+	border: 1.5px solid var(--dim);
+	border-radius: 2px;
+	pointer-events: none;
+}
+
+.fake-caret[hidden] {
+	display: none;
+}
+
+.live-caret {
+	position: absolute;
+	top: 50%;
+	left: 0;
+	width: 0.62em;
+	height: 1.3em;
+	margin-top: -0.65em;
+	background: var(--text);
+	pointer-events: none;
+}
+
+.live-caret[hidden] {
 	display: none;
 }
 
@@ -889,11 +919,9 @@ button {
 	background: transparent;
 	border: 0;
 	outline: none;
-	caret-color: var(--accent);
+	caret-color: transparent;
+	caret-shape: block;
 	color: var(--text);
 	font-family: var(--mono);
 	font-size: 1.05em;
-}
-.cmd-input input::placeholder {
-	color: var(--faint);
 }

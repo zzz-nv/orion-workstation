@@ -116,6 +116,7 @@ function handleMessage(message) {
 		renderPushToggle();
 	} else if (message.type === 'cwd') {
 		cmdRoot.textContent = message.name || '';
+		cmdRoot.title = message.name || '';
 	} else if (message.type === 'run-start') {
 		startRunUi(message.command);
 	} else if (message.type === 'run-end') {
@@ -460,6 +461,29 @@ const cmdField = document.getElementById('cmd-field');
 const cmdEcho = document.getElementById('cmd-echo');
 const cmdStatus = document.getElementById('cmd-status');
 const cmdRoot = document.getElementById('cmd-root');
+const fakeCaret = document.getElementById('fake-caret');
+const liveCaret = document.getElementById('live-caret');
+const measureCanvas = document.createElement('canvas');
+const measureContext = measureCanvas.getContext('2d');
+
+function updateLiveCaret() {
+	const focused = document.activeElement === cmdField;
+	const collapsed = cmdField.selectionStart === cmdField.selectionEnd;
+
+	if (!focused || !collapsed) {
+		liveCaret.hidden = true;
+		return;
+	}
+
+	const style = getComputedStyle(cmdField);
+	measureContext.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+
+	const before = cmdField.value.slice(0, cmdField.selectionStart ?? 0);
+	const offset = measureContext.measureText(before).width - cmdField.scrollLeft;
+
+	liveCaret.style.transform = `translateX(${offset}px)`;
+	liveCaret.hidden = false;
+}
 let running = false;
 let runTick = undefined;
 let runStarted = 0;
@@ -475,6 +499,7 @@ function startRunUi(command) {
 	cmdEcho.textContent = '\u203a ' + command;
 	cmdField.value = '';
 	cmdField.readOnly = true;
+	updateFakeCaret();
 	setRunStatus('running', 'run');
 
 	clearInterval(runTick);
@@ -501,9 +526,21 @@ function endRunUi(code) {
 	cmdField.focus();
 }
 
+function updateFakeCaret() {
+	fakeCaret.hidden = document.activeElement === cmdField || cmdField.value.length > 0;
+	updateLiveCaret();
+}
+
 document.querySelector('.zone-cmd').addEventListener('click', () => {
 	cmdField.focus();
 });
+
+cmdField.addEventListener('focus', updateFakeCaret);
+cmdField.addEventListener('blur', updateFakeCaret);
+cmdField.addEventListener('input', updateFakeCaret);
+cmdField.addEventListener('click', updateFakeCaret);
+cmdField.addEventListener('keyup', updateFakeCaret);
+cmdField.addEventListener('select', updateFakeCaret);
 
 cmdField.addEventListener('keydown', (event) => {	if (running) {
 		if (event.ctrlKey && (event.key === 'c' || event.key === 'C')) {
@@ -627,3 +664,5 @@ document.getElementById('clear-output').addEventListener('click', () => {
 });
 
 renderPushToggle();
+
+updateFakeCaret();

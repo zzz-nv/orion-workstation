@@ -145,8 +145,12 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 		</div>
 		<div class="cmd-input">
 			<span class="cmd-root" id="cmd-root"></span>
-			<span class="prompt">&rsaquo;</span>
-			<input id="cmd-field" type="text" placeholder="run a command&hellip;" spellcheck="false" autocomplete="off" />
+			<span class="prompt">&gt;</span>
+			<span class="cmd-line">
+				<span class="fake-caret" id="fake-caret"></span>
+				<input id="cmd-field" type="text" spellcheck="false" autocomplete="off" />
+				<span class="live-caret" id="live-caret" hidden></span>
+			</span>
 		</div>
 	</div>
 

@@ -147,7 +147,7 @@ function pushNotes() {
 
 function pushCwd() {
 	const folder = vscode.workspace.workspaceFolders?.[0];
-	server?.send({ type: 'cwd', name: folder ? folder.name : '' });
+	server?.send({ type: 'cwd', name: folder ? folder.uri.fsPath : '' });
 }
 
 function handleMessage(message: unknown) {
