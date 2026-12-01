@@ -1216,6 +1216,19 @@ function ansiFragment(text) {
 	return fragment;
 }
 
+/* ---------- app window lockdown ---------- */
+
+document.addEventListener('contextmenu', (event) => event.preventDefault());
+document.addEventListener('dragstart', (event) => event.preventDefault());
+
+// No user-facing reload. F5 stays available while building the cockpit.
+document.addEventListener('keydown', (event) => {
+	const key = event.key.toLowerCase();
+	if ((event.ctrlKey || event.metaKey) && key === 'r') {
+		event.preventDefault();
+	}
+});
+
 /* ---------- output ---------- */
 
 const outBody = document.getElementById('out-body');
