@@ -16,15 +16,12 @@ const CONTENT_TYPES: Record<string, string> = {
 	'.svg': 'image/svg+xml',
 };
 
-function randomToken(): string {
-	return Math.random().toString(36).slice(2) + Date.now().toString(36);
-}
-
 export function startServer(
 	extensionPath: string,
-	onMessage: (message: unknown) => void
+	onMessage: (message: unknown) => void,
+	preferredPort: number,
+	token: string
 ): Promise<OrionServer> {
-	const token = randomToken();
 	const clients = new Set<http.ServerResponse>();
 
 	const server = http.createServer((req, res) => {
@@ -106,43 +103,54 @@ export function startServer(
 	});
 
 	return new Promise<OrionServer>((resolve, reject) => {
-		server.on('error', reject);
-		server.listen(0, '127.0.0.1', () => {
-			const address = server.address();
-			if (!address || typeof address === 'string') {
-				reject(new Error('no address'));
-				return;
-			}
-
-			const url = `http://127.0.0.1:${address.port}/?token=${token}`;
-
-			resolve({
-				url,
-				send(message: unknown) {
-					const payload = `data: ${JSON.stringify(message)}\n\n`;
-					for (const client of clients) {
-						if (client.writableEnded || client.destroyed) {
-							clients.delete(client);
-							continue;
-						}
-						try {
-							client.write(payload);
-						} catch {
-							clients.delete(client);
-						}
-					}
-				},
-				hasClients() {
-					return clients.size > 0;
-				},
-				dispose() {
-					for (const client of clients) {
-						client.end();
-					}
-					clients.clear();
-					server.close();
-				},
+		const listen = (port: number) => {
+			server.once('error', (error: NodeJS.ErrnoException) => {
+				if (port !== 0 && error.code === 'EADDRINUSE') {
+					listen(0);
+					return;
+				}
+				reject(error);
 			});
-		});
+
+			server.listen(port, '127.0.0.1', () => {
+				const address = server.address();
+				if (!address || typeof address === 'string') {
+					reject(new Error('no address'));
+					return;
+				}
+
+				const url = `http://127.0.0.1:${address.port}/?token=${token}`;
+
+				resolve({
+					url,
+					send(message: unknown) {
+						const payload = `data: ${JSON.stringify(message)}\n\n`;
+						for (const client of clients) {
+							if (client.writableEnded || client.destroyed) {
+								clients.delete(client);
+								continue;
+							}
+							try {
+								client.write(payload);
+							} catch {
+								clients.delete(client);
+							}
+						}
+					},
+					hasClients() {
+						return clients.size > 0;
+					},
+					dispose() {
+						for (const client of clients) {
+							client.end();
+						}
+						clients.clear();
+						server.close();
+					},
+				});
+			});
+		};
+
+		listen(preferredPort);
 	});
 }

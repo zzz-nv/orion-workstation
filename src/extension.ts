@@ -11,6 +11,19 @@ import { looksLikeServer, runCommand, RunningCommand } from './runner';
 import { resolveThemeSurfaces } from './theme';
 
 let server: OrionServer | undefined;
+const COCKPIT_PORT = 47110;
+const TOKEN_KEY = 'orion.token';
+
+function cockpitToken(context: vscode.ExtensionContext): string {
+	const saved = context.globalState.get<string>(TOKEN_KEY);
+	if (saved) {
+		return saved;
+	}
+
+	const token = Math.random().toString(36).slice(2) + Date.now().toString(36);
+	void context.globalState.update(TOKEN_KEY, token);
+	return token;
+}
 let settings: SettingsStore | undefined;
 let repo: GitRepository | undefined;
 let repoListener: vscode.Disposable | undefined;
@@ -662,7 +675,7 @@ export function activate(context: vscode.ExtensionContext) {
 
 	const openCockpit = vscode.commands.registerCommand('orion.openCockpit', async () => {
 		if (!server) {
-			server = await startServer(context.extensionPath, handleMessage);
+			server = await startServer(context.extensionPath, handleMessage, COCKPIT_PORT, cockpitToken(context));
 			await loadGit();
 			pushGit();
 
