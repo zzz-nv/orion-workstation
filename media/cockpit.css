@@ -179,6 +179,17 @@ button {
 	pointer-events: none;
 }
 
+.history-btn {
+	color: var(--accent);
+	background: rgba(122, 162, 247, 0.1);
+	border: 1px solid rgba(122, 162, 247, 0.35);
+}
+
+.ghost-btn.history-btn:hover {
+	color: var(--accent);
+	background: rgba(122, 162, 247, 0.2);
+}
+
 .icon-btn {
 	background: none;
 	border: 1px solid transparent;

@@ -34,7 +34,7 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 			<button class="branch" id="branch" type="button">&mdash;</button>
 			<span class="head-spacer"></span>
 			<span class="track" id="track"></span>
-			<button class="ghost-btn" id="history-btn" type="button">history</button>
+			<button class="ghost-btn history-btn" id="history-btn" type="button">history</button>
 		</header>
 
 		<div class="branch-pop" id="branch-pop" hidden>
