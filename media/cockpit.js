@@ -175,6 +175,9 @@ function handleMessage(message) {
 			pushing = false;
 			updatePushButton();
 		}
+	} else if (message.type === 'pull-done') {
+		pulling = false;
+		updatePushButton();
 	}
 }
 
@@ -183,6 +186,8 @@ function handleMessage(message) {
 const el = {
 	branch: document.getElementById('branch'),
 	track: document.getElementById('track'),
+	trackAhead: document.getElementById('ahead-count'),
+	trackBehind: document.getElementById('behind-count'),
 	unstaged: document.getElementById('unstaged'),
 	staged: document.getElementById('staged'),
 	unstagedCount: document.getElementById('unstaged-count'),
@@ -208,7 +213,11 @@ function renderGit(state) {
 	}
 
 	el.branch.textContent = state.branch || 'no repo';
-	el.track.textContent = state.branch ? '\u2191' + state.ahead + ' \u2193' + state.behind : '';
+	el.track.hidden = !state.branch;
+	el.trackAhead.textContent = '\u2191' + state.ahead;
+	el.trackAhead.classList.toggle('has', state.ahead > 0);
+	el.trackBehind.textContent = '\u2193' + state.behind;
+	el.trackBehind.classList.toggle('has', state.behind > 0);
 	el.unstagedCount.textContent = String(state.unstaged.length);
 	el.stagedCount.textContent = String(state.staged.length);
 	el.pushCount.textContent = state.ahead > 0 ? '\u2191' + state.ahead : '';
@@ -218,6 +227,7 @@ function renderGit(state) {
 
 	stagedCount = state.staged.length;
 	aheadCount = state.ahead;
+	behindCount = state.behind;
 	hasUpstream = Boolean(state.upstream);
 	el.stageAll.disabled = state.unstaged.length === 0;
 	el.unstageAll.disabled = state.staged.length === 0;
@@ -1088,12 +1098,15 @@ const commitInput = document.getElementById('commit-msg');
 const commitButton = document.getElementById('commit-btn');
 const pushButton = document.getElementById('push-btn');
 const pushToggle = document.getElementById('push-toggle');
+const pullButton = document.getElementById('pull-btn');
 let committing = false;
 let pushing = false;
+let pulling = false;
 let commitPushing = false;
 let amending = false;
 let reverting = false;
 let aheadCount = 0;
+let behindCount = 0;
 let hasUpstream = false;
 let pushAfterCommit = false;
 
@@ -1139,10 +1152,28 @@ pushToggle.addEventListener('click', () => {
 	send({ type: 'set-setting', key: 'autoPush', value: pushAfterCommit });
 });
 
+function updatePullButton() {
+	pullButton.disabled =
+		pulling || !hasUpstream || behindCount === 0 || committing || pushing || commitPushing || amending || reverting;
+	pullButton.firstChild.textContent = pulling ? 'Pulling ' : 'Pull ';
+}
+
 function updatePushButton() {
 	pushButton.disabled = pushing || commitPushing || amending || reverting || (aheadCount === 0 && hasUpstream);
 	pushButton.firstChild.textContent = pushing ? 'Pushing ' : 'Push ';
+	updatePullButton();
 }
+
+function submitPull() {
+	if (pulling || !hasUpstream) {
+		return;
+	}
+	pulling = true;
+	updatePullButton();
+	send({ type: 'git-pull' });
+}
+
+pullButton.addEventListener('click', submitPull);
 
 function submitPush() {
 	if (pushing || committing || (aheadCount === 0 && hasUpstream)) {

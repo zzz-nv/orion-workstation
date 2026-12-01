@@ -4,6 +4,9 @@ import * as vscode from 'vscode';
 
 const exec = promisify(execFile);
 
+/** Network commands must fail instead of waiting on a terminal credential prompt. */
+const gitEnv = { ...process.env, GIT_TERMINAL_PROMPT: '0' };
+
 export interface GitFile {
 	path: string;
 	dir: string;
@@ -113,7 +116,7 @@ export async function getGitApi(): Promise<GitAPI | undefined> {
 }
 
 function runGit(cwd: string, args: string[]): Promise<void> {
-	return exec('git', args, { cwd, windowsHide: true }).then(() => undefined);
+	return exec('git', args, { cwd, windowsHide: true, env: gitEnv }).then(() => undefined);
 }
 
 export async function stageFile(root: string, relativePath: string): Promise<void> {
@@ -136,8 +139,33 @@ export interface BranchInfo {
 }
 
 async function gitOut(cwd: string, args: string[]): Promise<string> {
-	const { stdout } = await exec('git', args, { cwd, windowsHide: true });
+	const { stdout } = await exec('git', args, { cwd, windowsHide: true, env: gitEnv });
 	return stdout;
+}
+
+export async function fetchRemote(root: string): Promise<void> {
+	await runGit(root, ['fetch', '--quiet']);
+}
+
+/** Fast-forward only: never leaves a merge or a conflicted tree behind. */
+export async function pullFastForward(root: string): Promise<number> {
+	const before = await gitOut(root, ['rev-parse', 'HEAD'])
+		.then((out) => out.trim())
+		.catch(() => '');
+
+	await runGit(root, ['pull', '--ff-only']);
+
+	const after = await gitOut(root, ['rev-parse', 'HEAD'])
+		.then((out) => out.trim())
+		.catch(() => '');
+
+	if (!after || before === after) {
+		return 0;
+	}
+
+	const range = before ? `${before}..${after}` : after;
+	const count = Number((await gitOut(root, ['rev-list', '--count', range])).trim());
+	return Number.isFinite(count) ? count : 0;
 }
 
 export async function listBranches(root: string): Promise<BranchInfo[]> {

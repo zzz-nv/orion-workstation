@@ -382,6 +382,54 @@ button {
 	pointer-events: none;
 }
 
+.sync {
+	display: inline-flex;
+	align-items: center;
+	height: 2.4em;
+	border: 1px solid var(--line);
+	border-radius: 5px;
+	overflow: hidden;
+}
+
+.sync .track {
+	display: flex;
+	gap: 0.45em;
+	padding: 0 0.7em;
+	border-right: 1px solid var(--line);
+	font-size: 0.9em;
+	font-weight: 600;
+}
+
+.track-count {
+	color: var(--faint);
+}
+
+.track-count.has {
+	color: var(--text);
+}
+
+.sync-pull {
+	width: 5.2em;
+	height: 100%;
+	padding: 0;
+	background: none;
+	border: 0;
+	color: var(--text);
+	font-size: 0.92em;
+	text-align: center;
+	white-space: nowrap;
+}
+
+.sync-pull:hover {
+	background: var(--raised);
+}
+
+.sync-pull:disabled {
+	opacity: 0.4;
+	cursor: default;
+	pointer-events: none;
+}
+
 .badge {
 	color: var(--accent);
 	font-family: var(--mono);

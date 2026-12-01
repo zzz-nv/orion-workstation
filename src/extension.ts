@@ -2,7 +2,7 @@ import { spawn } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { amendMessage, buildGitState, checkoutBranch, commitChanges, commitCount, commitFileList, emptyGitState, forcePushChanges, getGitApi, GitRepository, listBranches, pushChanges, readLog, recentCommits, resetTo, revertCommit, shortHead, stageAll, stageFile, unstageAll, unstageFile } from './git';
+import { amendMessage, buildGitState, checkoutBranch, commitChanges, commitCount, commitFileList, emptyGitState, fetchRemote, forcePushChanges, getGitApi, GitRepository, listBranches, pullFastForward, pushChanges, readLog, recentCommits, resetTo, revertCommit, shortHead, stageAll, stageFile, unstageAll, unstageFile } from './git';
 import { OrionServer, startServer } from './server';
 import { reapOrphans, writeProcesses } from './reap';
 import { loadServers, saveServers, ServerConfig } from './servers';
@@ -30,6 +30,7 @@ let repo: GitRepository | undefined;
 let repoListener: vscode.Disposable | undefined;
 let gitLoaded = false;
 let gitTimer: NodeJS.Timeout | undefined;
+let lastFetch = 0;
 let pollTimer: NodeJS.Timeout | undefined;
 let lastSent = '';
 let commitWithPushRunning = false;
@@ -85,6 +86,23 @@ function subscribeToRepo() {
 	repoListener = repo?.state.onDidChange(() => scheduleGit());
 }
 
+/** Refresh ahead/behind once when a window opens, so the counts are not stale. */
+async function fetchOnce(): Promise<void> {
+	if (!repo || !repo.state.HEAD?.upstream || Date.now() - lastFetch < 60_000) {
+		return;
+	}
+	lastFetch = Date.now();
+
+	try {
+		await fetchRemote(repo.rootUri.fsPath);
+	} catch (error) {
+		sendLog('git', describeError(error, 'fetch failed'), 'error');
+		return;
+	}
+
+	await refreshGit();
+}
+
 async function loadGit() {
 	if (gitLoaded) {
 		return;
@@ -111,6 +129,7 @@ async function loadGit() {
 
 	subscribeToRepo();
 	pushGit();
+	void fetchOnce();
 }
 
 function findEdge(): string | undefined {
@@ -303,6 +322,7 @@ function handleMessage(message: unknown) {
 		pushNotes();
 		pushServers();
 		pushPresets();
+		void fetchOnce();
 		return;
 	}
 
@@ -710,6 +730,54 @@ function handleMessage(message: unknown) {
 			await pushNow(root);
 			await refreshGit();
 		});
+		return;
+	}
+
+	if (payload.type === 'git-pull') {
+		if (!repo) {
+			return;
+		}
+		const root = repo.rootUri.fsPath;
+		queueGit(async () => {
+			try {
+				await repo?.status?.();
+			} catch {
+				// ignore, use whatever state we have
+			}
+
+			const branch = repo?.state.HEAD?.name ?? '';
+			const upstream = repo?.state.HEAD?.upstream?.name;
+
+			if (!upstream) {
+				sendLog('git', branch ? 'no upstream to pull from' : 'no branch to pull', 'error');
+				server?.send({ type: 'pull-done' });
+				return;
+			}
+
+			try {
+				const count = await pullFastForward(root);
+				sendLog(
+					'git',
+					count === 0 ? 'already up to date' : count === 1 ? 'pulled 1 commit' : `pulled ${count} commits`,
+					count === 0 ? 'plain' : 'ok'
+				);
+			} catch (error) {
+				const stderr = stderrOf(error);
+				if (/fast-forward|diverging/i.test(stderr)) {
+					sendLog('git', 'diverged \u2014 local and remote both moved; needs a merge or rebase', 'error');
+				} else {
+					const fatal = stderr
+						.split(/\r?\n/)
+						.map((line) => line.trim())
+						.find((line) => /^(fatal|error):/i.test(line));
+					sendLog('git', fatal ?? describeError(error, 'pull failed'), 'error');
+				}
+			}
+
+			server?.send({ type: 'pull-done' });
+			await refreshGit();
+		});
+		return;
 	}
 }
 
@@ -767,6 +835,16 @@ async function pushNow(root: string): Promise<void> {
 
 function sendLog(source: string, text: string, tone: 'ok' | 'error' | 'plain' | 'stderr' = 'plain', raw = false, detail = false) {
 	server?.send({ type: 'log', source, text, tone, raw, detail });
+}
+
+function stderrOf(error: unknown): string {
+	if (error && typeof error === 'object') {
+		const { stderr } = error as { stderr?: unknown };
+		if (typeof stderr === 'string') {
+			return stderr.trim();
+		}
+	}
+	return '';
 }
 
 function describeError(error: unknown, fallback: string): string {

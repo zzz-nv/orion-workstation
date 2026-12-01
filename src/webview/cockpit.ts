@@ -33,7 +33,13 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 			<span class="zone-title">Git</span>
 			<button class="branch" id="branch" type="button">&mdash;</button>
 			<span class="head-spacer"></span>
-			<span class="track" id="track"></span>
+			<span class="sync">
+				<span class="track" id="track">
+					<span class="track-count" id="ahead-count"></span>
+					<span class="track-count" id="behind-count"></span>
+				</span>
+				<button class="sync-pull" id="pull-btn" type="button" disabled>Pull</button>
+			</span>
 			<button class="ghost-btn history-btn" id="history-btn" type="button">history</button>
 		</header>
 
