@@ -764,6 +764,10 @@ button {
 	visibility: hidden;
 }
 
+.out-line.is-detail .msg {
+	color: var(--dim);
+}
+
 .src {
 	font-size: 0.85em;
 	line-height: 1.6em;

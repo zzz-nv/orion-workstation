@@ -674,11 +674,12 @@ function addEntry(entry) {
 }
 
 function appendRow(entry, scroll = true) {
-	const continues = entry.raw && entry.source === 'cmd' && lastRowSource === 'cmd';
+	const continues = entry.source === lastRowSource && (entry.raw || entry.detail);
 	lastRowSource = entry.source;
 
 	const row = document.createElement('div');
-	row.className = 'out-line' + (continues ? ' is-cont' : '');
+	row.className =
+		'out-line' + (continues ? ' is-cont' : '') + (entry.detail ? ' is-detail' : '');
 
 	const source = document.createElement('span');
 	source.className = 'src src-' + (entry.source || 'cmd');
