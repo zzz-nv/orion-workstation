@@ -661,13 +661,18 @@ function renderServers(list) {
 function openServerDialog(entry) {
 	editingServerId = entry ? entry.id : '';
 	serverDialogTitle.textContent = entry ? 'Edit server' : 'New server';
-	serverNameInput.value = entry ? entry.name : (commandPresets[0]?.label ?? '');
 	serverError.textContent = '';
 	serverCommandError.textContent = '';
 	serverDelete.hidden = !entry;
 
+	const defaultPreset = commandPresets[0];
+	const defaultCommand = defaultPreset?.command ?? '';
+	const defaultTaken = !entry && serverEntries.some((server) => server.command === defaultCommand);
+
+	serverNameInput.value = entry ? entry.name : defaultTaken ? '' : (defaultPreset?.label ?? '');
+
 	customMode = entry ? !commandPresets.some((preset) => preset.command === entry.command) : false;
-	selectedCommand = customMode ? '' : (entry ? entry.command : (commandPresets[0]?.command ?? ''));
+	selectedCommand = customMode ? '' : entry ? entry.command : defaultTaken ? '' : defaultCommand;
 	customInput.value = customMode ? entry.command : '';
 	customInput.hidden = !customMode;
 	setCommandLabel();
