@@ -205,6 +205,27 @@ export async function unstageAll(root: string): Promise<void> {
 	}
 }
 
+export interface CommitInfo {
+	hash: string;
+	when: string;
+	subject: string;
+}
+
+export async function readLog(root: string, count: number): Promise<CommitInfo[]> {
+	const { stdout } = await exec('git', ['log', `-n${Math.max(1, count)}`, '--pretty=%h%x1f%ar%x1f%s'], {
+		cwd: root,
+		windowsHide: true,
+	});
+
+	return stdout
+		.split(/\r?\n/)
+		.filter((line) => line.trim().length > 0)
+		.map((line) => {
+			const [hash = '', when = '', subject = ''] = line.split('\u001f');
+			return { hash, when, subject };
+		});
+}
+
 export async function commitFileList(root: string): Promise<string[]> {
 	const { stdout } = await exec('git', ['show', '--name-status', '--format=', '--find-renames', 'HEAD'], {
 		cwd: root,

@@ -135,6 +135,8 @@ function handleMessage(message) {
 		endRunUi(message.code);
 	} else if (message.type === 'run-refused') {
 		setRunStatus('refused', 'err');
+	} else if (message.type === 'git-log') {
+		renderHistory(message.commits);
 	} else if (message.type === 'presets') {
 		commandPresets = message.list || [];
 	} else if (message.type === 'servers') {
@@ -1215,6 +1217,98 @@ function ansiFragment(text) {
 	appendAnsiSpan(fragment, cleaned.slice(last), state);
 	return fragment;
 }
+
+/* ---------- history ---------- */
+
+const historyBtn = document.getElementById('history-btn');
+const historyOverlay = document.getElementById('history-overlay');
+const historyClose = document.getElementById('history-close');
+const historyList = document.getElementById('history-list');
+const commitMenu = document.getElementById('commit-menu');
+
+function closeHistory() {
+	historyOverlay.hidden = true;
+	commitMenu.hidden = true;
+}
+
+function menuItem(label) {
+	const button = document.createElement('button');
+	button.type = 'button';
+	button.disabled = true;
+	button.textContent = label;
+	return button;
+}
+
+function openCommitMenu(x, y) {
+	commitMenu.replaceChildren(
+		menuItem('Rename commit'),
+		menuItem('Revert commit'),
+		menuItem('Go back to here'),
+		menuItem('Copy hash')
+	);
+
+	commitMenu.hidden = false;
+
+	const rect = commitMenu.getBoundingClientRect();
+	commitMenu.style.left = Math.min(x, window.innerWidth - rect.width - 8) + 'px';
+	commitMenu.style.top = Math.min(y, window.innerHeight - rect.height - 8) + 'px';
+}
+
+function renderHistory(commits) {
+	historyList.replaceChildren(
+		...commits.map((commit) => {
+			const row = document.createElement('div');
+			row.className = 'commit-row';
+
+			const hash = document.createElement('span');
+			hash.className = 'commit-hash';
+			hash.textContent = commit.hash;
+
+			const subject = document.createElement('span');
+			subject.className = 'commit-subject';
+			subject.textContent = commit.subject;
+
+			const when = document.createElement('span');
+			when.className = 'commit-when';
+			when.textContent = commit.when;
+
+			row.append(hash, subject, when);
+
+			row.addEventListener('contextmenu', (event) => {
+				event.preventDefault();
+				event.stopPropagation();
+				openCommitMenu(event.clientX, event.clientY);
+			});
+
+			return row;
+		})
+	);
+}
+
+historySearch.addEventListener('input', renderHistory);
+
+historyBtn.addEventListener('click', () => {
+	historyOverlay.hidden = false;
+	send({ type: 'git-log' });
+});
+
+historyClose.addEventListener('click', closeHistory);
+
+historyOverlay.addEventListener('click', (event) => {
+	if (event.target === historyOverlay) {
+		closeHistory();
+	}
+});
+
+document.addEventListener('click', () => {
+	commitMenu.hidden = true;
+});
+
+document.addEventListener('keydown', (event) => {
+	if (event.key === 'Escape' && !historyOverlay.hidden) {
+		closeHistory();
+	}
+});
 
 /* ---------- app window lockdown ---------- */
 

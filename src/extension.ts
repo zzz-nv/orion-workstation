@@ -2,7 +2,7 @@ import { spawn } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { buildGitState, checkoutBranch, commitChanges, commitCount, commitFileList, emptyGitState, getGitApi, GitRepository, listBranches, pushChanges, recentCommits, shortHead, stageAll, stageFile, unstageAll, unstageFile } from './git';
+import { buildGitState, checkoutBranch, commitChanges, commitCount, commitFileList, emptyGitState, getGitApi, GitRepository, listBranches, pushChanges, readLog, recentCommits, shortHead, stageAll, stageFile, unstageAll, unstageFile } from './git';
 import { OrionServer, startServer } from './server';
 import { reapOrphans, writeProcesses } from './reap';
 import { loadServers, saveServers, ServerConfig } from './servers';
@@ -506,6 +506,18 @@ function handleMessage(message: unknown) {
 			}
 			await refreshGit();
 		});
+		return;
+	}
+
+	if (payload.type === 'git-log') {
+		if (!repo) {
+			return;
+		}
+		readLog(repo.rootUri.fsPath, 50)
+			.then((commits) => server?.send({ type: 'git-log', commits }))
+			.catch((error) => {
+				sendLog('git', describeError(error, 'could not read history'), 'error');
+			});
 		return;
 	}
 

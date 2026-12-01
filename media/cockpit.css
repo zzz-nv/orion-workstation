@@ -583,6 +583,108 @@ button {
 	background: var(--text);
 }
 
+.context-menu {
+	position: fixed;
+	z-index: 120;
+	min-width: 13em;
+	background: var(--panel);
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	padding: 0.25em 0;
+	box-shadow: 0 14px 30px rgba(0, 0, 0, 0.5);
+}
+
+.context-menu button {
+	display: block;
+	width: 100%;
+	padding: 0.42em 0.9em;
+	text-align: left;
+	background: none;
+	border: 0;
+	color: var(--dim);
+	font-size: 0.88em;
+}
+
+.context-menu button:hover:not(:disabled) {
+	background: var(--raised);
+	color: var(--text);
+}
+
+.context-menu button:disabled {
+	color: var(--faint);
+	cursor: default;
+}
+
+.overlay {
+	position: fixed;
+	inset: 0;
+	z-index: 90;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: rgba(0, 0, 0, 0.35);
+}
+
+.overlay[hidden] {
+	display: none;
+}
+
+.history {
+	display: flex;
+	flex-direction: column;
+	width: 44em;
+	max-width: calc(100vw - 4em);
+	max-height: 72vh;
+	background: var(--panel);
+	border: 1px solid var(--line);
+	border-radius: 8px;
+	overflow: hidden;
+	box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+.history-head {
+	display: flex;
+	align-items: center;
+	gap: 0.6em;
+	padding: 0.6em 0.7em 0.6em 1.1em;
+	border-bottom: 1px solid var(--line);
+}
+
+.history-list {
+	overflow-y: auto;
+	padding: 0.3em 0;
+}
+
+.commit-row {
+	display: grid;
+	grid-template-columns: 6.5em minmax(0, 1fr) auto;
+	gap: 0.9em;
+	align-items: baseline;
+	padding: 0.45em 1.1em;
+	font-size: 0.9em;
+}
+
+.commit-row:hover {
+	background: var(--raised);
+}
+
+.commit-hash {
+	font-family: var(--mono);
+	color: var(--dim);
+}
+
+.commit-subject {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.commit-when {
+	font-size: 0.82em;
+	color: var(--faint);
+	white-space: nowrap;
+}
+
 /* ---------- modal ---------- */
 
 .modal-backdrop {

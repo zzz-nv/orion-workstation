@@ -34,6 +34,7 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 			<button class="branch" id="branch" type="button">&mdash;</button>
 			<span class="head-spacer"></span>
 			<span class="track" id="track"></span>
+			<button class="ghost-btn" id="history-btn" type="button">history</button>
 		</header>
 
 		<div class="branch-pop" id="branch-pop" hidden>
@@ -176,6 +177,19 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 		</div>
 	</div>
 </div>
+
+<div class="overlay" id="history-overlay" hidden>
+	<div class="history">
+		<header class="history-head">
+			<span class="zone-title">History</span>
+			<span class="head-spacer"></span>
+			<button class="ghost-btn" id="history-close" type="button">Close</button>
+		</header>
+		<div class="history-list" id="history-list"></div>
+	</div>
+</div>
+
+<div class="context-menu" id="commit-menu" hidden></div>
 
 <script src="${options.scriptHref}" defer></script>
 </body>
