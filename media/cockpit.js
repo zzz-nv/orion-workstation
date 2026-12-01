@@ -483,6 +483,9 @@ const serverSave = document.getElementById('server-save');
 const serverCancel = document.getElementById('server-cancel');
 const serverDelete = document.getElementById('server-delete');
 const serverError = document.getElementById('server-error');
+const serverCommandError = document.getElementById('server-command-error');
+
+const RESERVED_NAMES = ['git', 'cmd', 'all'];
 
 let editingServerId = '';
 let serverEntries = [];
@@ -568,6 +571,7 @@ function openServerDialog(entry) {
 	serverNameInput.value = entry ? entry.name : '';
 	serverCommandInput.value = entry ? entry.command : '';
 	serverError.textContent = '';
+	serverCommandError.textContent = '';
 	serverDelete.hidden = !entry;
 	serverDialog.hidden = false;
 	serverNameInput.focus();
@@ -582,7 +586,24 @@ function saveServerDialog() {
 	const name = serverNameInput.value.trim();
 	const command = serverCommandInput.value.trim();
 
-	if (!name || !command) {
+	serverError.textContent = '';
+	serverCommandError.textContent = '';
+
+	if (!name) {
+		serverError.textContent = 'name is required';
+		serverNameInput.focus();
+		return;
+	}
+
+	if (RESERVED_NAMES.includes(name.toLowerCase())) {
+		serverError.textContent = 'reserved name';
+		serverNameInput.focus();
+		return;
+	}
+
+	if (!command) {
+		serverCommandError.textContent = 'command is required';
+		serverCommandInput.focus();
 		return;
 	}
 
@@ -595,13 +616,16 @@ function saveServerDialog() {
 		return;
 	}
 
-	serverError.textContent = '';
 	send({ type: 'server-save', id: editingServerId || undefined, name, command });
 	closeServerDialog();
 }
 
 serverNameInput.addEventListener('input', () => {
 	serverError.textContent = '';
+});
+
+serverCommandInput.addEventListener('input', () => {
+	serverCommandError.textContent = '';
 });
 
 serverAdd.addEventListener('click', () => openServerDialog());

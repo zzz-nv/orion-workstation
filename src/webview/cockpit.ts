@@ -143,6 +143,7 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 		<label class="field">
 			<span>Command</span>
 			<input id="server-command" type="text" spellcheck="false" autocomplete="off" />
+			<div class="field-error" id="server-command-error"></div>
 		</label>
 		<div class="modal-actions">
 			<button class="modal-btn is-danger" id="server-delete" type="button">Delete</button>

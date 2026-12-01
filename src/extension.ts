@@ -244,6 +244,11 @@ function handleMessage(message: unknown) {
 		const id = typeof payload.id === 'string' ? payload.id : '';
 		const existing = servers.find((entry) => entry.id === id);
 
+		if (['git', 'cmd', 'all'].includes(name.toLowerCase())) {
+			sendLog('servers', `reserved server name: ${name}`, 'error');
+			return;
+		}
+
 		if (servers.some((entry) => entry.id !== id && entry.name.toLowerCase() === name.toLowerCase())) {
 			sendLog('servers', `server name already used: ${name}`, 'error');
 			return;
