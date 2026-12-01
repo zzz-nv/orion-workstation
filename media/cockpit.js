@@ -545,7 +545,18 @@ function buildServerRow(entry) {
 }
 
 function renderServers(list) {
+	const names = list.map((entry) => entry.name).reverse();
+	sources = ['git', 'cmd', ...names];
+
+	if (selectedSource !== 'all' && !sources.includes(selectedSource)) {
+		selectedSource = 'all';
+	}
+
+	renderFilters();
+	renderOutput();
+
 	serverList.replaceChildren(...list.map(buildServerRow));
+	serverAdd.disabled = list.length >= 5;
 }
 
 function openServerDialog(entry) {
@@ -814,7 +825,7 @@ function appendRow(entry, scroll = true) {
 
 	const row = document.createElement('div');
 	row.className =
-		'out-line' + (continues ? ' is-cont' : '') + (entry.detail ? ' is-detail' : '');
+		'out-line' + (continues ? ' is-cont' : '') + (entry.detail && !entry.raw ? ' is-detail' : '');
 
 	const source = document.createElement('span');
 	source.className = 'src src-' + (entry.source || 'cmd');
