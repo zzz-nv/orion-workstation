@@ -1033,7 +1033,7 @@ function resetOutput() {
 	entries = [];
 	selectedSource = 'all';
 	lastRowSource = '';
-	sources = ['git', 'cmd'];
+	sources = ['git', 'cmd', ...serverEntries.map((entry) => entry.name).reverse()];
 	outBody.replaceChildren();
 	renderFilters();
 }
