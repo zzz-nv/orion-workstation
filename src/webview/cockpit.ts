@@ -95,7 +95,7 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 
 	<section class="zone zone-output">
 		<header class="zone-head">
-			<span class="zone-title">Output</span>
+			<span class="zone-title">Console</span>
 			<div class="filters" id="out-filters"></div>
 			<span class="head-spacer"></span>
 			<button class="ghost-btn" id="clear-output" type="button">Clear</button>
