@@ -1227,28 +1227,116 @@ const historyClose = document.getElementById('history-close');
 const historyList = document.getElementById('history-list');
 const historySearch = document.getElementById('history-search');
 const commitMenu = document.getElementById('commit-menu');
+const promptModal = document.getElementById('prompt-modal');
+const promptTitle = document.getElementById('prompt-title');
+const promptInput = document.getElementById('prompt-input');
+const promptSave = document.getElementById('prompt-save');
+const promptCancel = document.getElementById('prompt-cancel');
 
 let historyCommits = [];
+let promptResolve = null;
 
 function closeHistory() {
 	historyOverlay.hidden = true;
 	commitMenu.hidden = true;
 }
 
-function menuItem(label) {
+function promptAction(title, initial, okLabel) {
+	promptTitle.textContent = title;
+	promptInput.value = initial;
+	promptSave.textContent = okLabel;
+	promptModal.hidden = false;
+	promptInput.focus();
+	promptInput.select();
+
+	return new Promise((resolve) => {
+		promptResolve = resolve;
+	});
+}
+
+function closePrompt(value) {
+	promptModal.hidden = true;
+	const resolve = promptResolve;
+	promptResolve = null;
+	if (resolve) {
+		resolve(value);
+	}
+}
+
+promptSave.addEventListener('click', () => closePrompt(promptInput.value));
+promptCancel.addEventListener('click', () => closePrompt(null));
+promptModal.addEventListener('click', (event) => {
+	if (event.target === promptModal) {
+		closePrompt(null);
+	}
+});
+promptInput.addEventListener('keydown', (event) => {
+	if (event.key === 'Enter') {
+		closePrompt(promptInput.value);
+	} else if (event.key === 'Escape') {
+		closePrompt(null);
+	}
+});
+
+async function renameCommit(commit) {
+	const message = await promptAction('Rename commit', commit.subject, 'Save');
+	if (message === null || !message.trim()) {
+		return;
+	}
+	closeHistory();
+	send({ type: 'git-amend', message: message.trim() });
+}
+
+async function revertCommitAction(commit) {
+	const ok = await confirmAction(`Revert ${commit.hash}? This creates a new commit.`, 'Revert');
+	if (!ok) {
+		return;
+	}
+	closeHistory();
+	send({ type: 'git-revert', sha: commit.hash });
+}
+
+async function resetAction(commit, mode) {
+	const ok =
+		mode === 'hard'
+			? await confirmAction(`Discard everything after ${commit.hash}? This cannot be undone.`, 'Discard')
+			: await confirmAction(
+					`Move the branch to ${commit.hash}? Later commits disappear, their changes stay staged.`,
+					'Reset'
+				);
+
+	if (!ok) {
+		return;
+	}
+
+	closeHistory();
+	send({ type: 'git-reset', sha: commit.hash, mode });
+}
+
+function menuItem(label, enabled, onClick) {
 	const button = document.createElement('button');
 	button.type = 'button';
-	button.disabled = true;
+	button.disabled = !enabled;
 	button.textContent = label;
+
+	if (enabled && onClick) {
+		button.addEventListener('click', (event) => {
+			event.stopPropagation();
+			commitMenu.hidden = true;
+			onClick();
+		});
+	}
+
 	return button;
 }
 
-function openCommitMenu(x, y) {
+function openCommitMenu(commit, isHead, x, y) {
 	commitMenu.replaceChildren(
-		menuItem('Rename commit'),
-		menuItem('Revert commit'),
-		menuItem('Go back to here'),
-		menuItem('Copy hash')
+		menuItem('Rename commit', isHead, () => renameCommit(commit)),
+		menuItem('Revert commit', true, () => revertCommitAction(commit)),
+		menuItem('Go back here (keep changes)', true, () => resetAction(commit, 'soft')),
+		menuItem('Go back here (discard changes)', true, () => resetAction(commit, 'hard')),
+		menuItem('Copy hash', true, () => navigator.clipboard.writeText(commit.hash))
 	);
 
 	commitMenu.hidden = false;
@@ -1266,6 +1354,8 @@ function renderHistory() {
 					commit.hash.toLowerCase().includes(query) || commit.subject.toLowerCase().includes(query)
 			)
 		: historyCommits;
+
+	const headHash = historyCommits.length > 0 ? historyCommits[0].hash : '';
 
 	historyList.replaceChildren(
 		...visible.map((commit) => {
@@ -1289,7 +1379,7 @@ function renderHistory() {
 			row.addEventListener('contextmenu', (event) => {
 				event.preventDefault();
 				event.stopPropagation();
-				openCommitMenu(event.clientX, event.clientY);
+				openCommitMenu(commit, commit.hash === headHash, event.clientX, event.clientY);
 			});
 
 			return row;

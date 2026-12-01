@@ -2,7 +2,7 @@ import { spawn } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { buildGitState, checkoutBranch, commitChanges, commitCount, commitFileList, emptyGitState, getGitApi, GitRepository, listBranches, pushChanges, readLog, recentCommits, shortHead, stageAll, stageFile, unstageAll, unstageFile } from './git';
+import { amendMessage, buildGitState, checkoutBranch, commitChanges, commitCount, commitFileList, emptyGitState, getGitApi, GitRepository, listBranches, pushChanges, readLog, recentCommits, resetTo, revertCommit, shortHead, stageAll, stageFile, unstageAll, unstageFile } from './git';
 import { OrionServer, startServer } from './server';
 import { reapOrphans, writeProcesses } from './reap';
 import { loadServers, saveServers, ServerConfig } from './servers';
@@ -290,7 +290,7 @@ function handleMessage(message: unknown) {
 	if (!message || typeof message !== 'object') {
 		return;
 	}
-	const payload = message as { type?: string; path?: unknown; message?: unknown; push?: unknown; branch?: unknown; remote?: unknown; key?: unknown; value?: unknown; name?: unknown; text?: unknown; from?: unknown; command?: unknown; id?: unknown };
+	const payload = message as { type?: string; path?: unknown; message?: unknown; push?: unknown; branch?: unknown; remote?: unknown; key?: unknown; value?: unknown; name?: unknown; text?: unknown; from?: unknown; command?: unknown; id?: unknown; sha?: unknown; mode?: unknown };
 
 	if (payload.type === 'ready') {
 		// A new window must always receive a full snapshot, even if the state
@@ -518,6 +518,71 @@ function handleMessage(message: unknown) {
 			.catch((error) => {
 				sendLog('git', describeError(error, 'could not read history'), 'error');
 			});
+		return;
+	}
+
+	if (payload.type === 'git-revert' && typeof payload.sha === 'string') {
+		if (!repo) {
+			return;
+		}
+		const root = repo.rootUri.fsPath;
+		const sha = payload.sha;
+
+		queueGit(async () => {
+			try {
+				await revertCommit(root, sha);
+				sendLog('git', `reverted ${sha}`, 'ok');
+			} catch (error) {
+				sendLog('git', describeError(error, 'revert failed'), 'error');
+			}
+			await refreshGit();
+		});
+		return;
+	}
+
+	if (payload.type === 'git-reset' && typeof payload.sha === 'string' && (payload.mode === 'soft' || payload.mode === 'hard')) {
+		if (!repo) {
+			return;
+		}
+		const root = repo.rootUri.fsPath;
+		const sha = payload.sha;
+		const mode = payload.mode;
+
+		queueGit(async () => {
+			try {
+				await resetTo(root, sha, mode);
+				sendLog('git', `reset to ${sha} (${mode})`, 'ok');
+			} catch (error) {
+				sendLog('git', describeError(error, 'reset failed'), 'error');
+			}
+			await refreshGit();
+		});
+		return;
+	}
+
+	if (payload.type === 'git-amend' && typeof payload.message === 'string') {
+		if (!repo) {
+			return;
+		}
+		const root = repo.rootUri.fsPath;
+		const message = payload.message.trim();
+		if (!message) {
+			return;
+		}
+
+		queueGit(async () => {
+			try {
+				await amendMessage(root, message);
+				const sha = await shortHead(root);
+				sendLog('git', `amended ${sha}`, 'ok');
+			} catch (error) {
+				sendLog('git', describeError(error, 'amend failed'), 'error');
+				await refreshGit();
+				return;
+			}
+
+			await refreshGit();
+		});
 		return;
 	}
 

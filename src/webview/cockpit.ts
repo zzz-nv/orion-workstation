@@ -192,6 +192,21 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 
 <div class="context-menu" id="commit-menu" hidden></div>
 
+<div class="modal-backdrop" id="prompt-modal" hidden>
+	<div class="modal">
+		<div class="modal-title" id="prompt-title">Prompt</div>
+		<label class="field">
+			<span>Message</span>
+			<input id="prompt-input" type="text" spellcheck="false" autocomplete="off" />
+		</label>
+		<div class="modal-actions">
+			<span class="head-spacer"></span>
+			<button class="modal-btn" id="prompt-cancel" type="button">Cancel</button>
+			<button class="modal-btn is-primary" id="prompt-save" type="button">Save</button>
+		</div>
+	</div>
+</div>
+
 <script src="${options.scriptHref}" defer></script>
 </body>
 </html>`;

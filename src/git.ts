@@ -254,6 +254,18 @@ export async function commitChanges(root: string, message: string): Promise<void
 	await runGit(root, ['commit', '-m', message]);
 }
 
+export async function revertCommit(root: string, sha: string): Promise<void> {
+	await runGit(root, ['revert', '--no-edit', sha]);
+}
+
+export async function resetTo(root: string, sha: string, mode: 'soft' | 'hard'): Promise<void> {
+	await runGit(root, ['reset', `--${mode}`, sha]);
+}
+
+export async function amendMessage(root: string, message: string): Promise<void> {
+	await runGit(root, ['commit', '--amend', '-m', message]);
+}
+
 export async function pushChanges(root: string, branch: string, setUpstream: boolean): Promise<void> {
 	await runGit(root, setUpstream ? ['push', '-u', 'origin', branch] : ['push']);
 }
