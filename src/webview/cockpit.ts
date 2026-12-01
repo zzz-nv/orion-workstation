@@ -103,6 +103,10 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 				<div class="note-text" id="note-text" contenteditable="true" spellcheck="false"></div>
 			</div>
 		</div>
+		<div class="note-empty" id="note-empty" hidden>
+			<span>No notes yet</span>
+			<button class="ghost-btn" id="note-empty-new" type="button">+ New note</button>
+		</div>
 	</section>
 
 	<section class="zone zone-output">

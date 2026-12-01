@@ -152,6 +152,7 @@ function handleMessage(message) {
 			noteName.value = '';
 			noteText.innerHTML = '';
 			setEditorEnabled(false);
+			updateEmptyState();
 		}
 	} else if (message.type === 'push-done') {
 		// A commit with auto push also triggers push-done; keep the button locked
@@ -325,9 +326,19 @@ const noteText = document.getElementById('note-text');
 const noteNew = document.getElementById('note-new');
 const noteDelete = document.getElementById('note-delete');
 const noteTools = document.getElementById('note-tools');
+const noteEmpty = document.getElementById('note-empty');
+const noteEmptyNew = document.getElementById('note-empty-new');
 
 let currentNote = '';
 let saveTimer = undefined;
+
+function updateEmptyState() {
+	const empty = !currentNote;
+	noteEmpty.hidden = !empty;
+	document.querySelector('.notes-body').hidden = empty;
+}
+
+noteEmptyNew.addEventListener('click', () => send({ type: 'note-create' }));
 
 function isHtmlNote(name) {
 	return /\.html$/i.test(name);
@@ -361,6 +372,10 @@ function renderNotes(list) {
 	if (!currentNote && list.length > 0) {
 		openNote(list[0].name);
 	}
+
+	if (list.length === 0) {
+		updateEmptyState();
+	}
 }
 
 function openNote(name) {
@@ -388,6 +403,7 @@ function showNote(name, text) {
 
 	setEditorEnabled(true);
 	markActiveNote();
+	updateEmptyState();
 }
 
 function markActiveNote() {
