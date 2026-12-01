@@ -660,6 +660,14 @@ button {
 	font-weight: 600;
 }
 
+.modal-btn.is-primary:hover {
+	background: #5f8ae8;
+}
+
+#modal {
+	z-index: 130;
+}
+
 .modal-actions {
 	display: flex;
 	justify-content: flex-end;
