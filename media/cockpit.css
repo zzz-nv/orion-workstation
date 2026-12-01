@@ -133,25 +133,26 @@ button {
 	scrollbar-gutter: stable;
 }
 
-.zone-body::-webkit-scrollbar,
-.glist-body::-webkit-scrollbar,
-.note-list::-webkit-scrollbar,
-.note-text::-webkit-scrollbar {
-	width: 9px;
+/* Slim scrollbars everywhere; they only render when content overflows. */
+::-webkit-scrollbar {
+	width: 6px;
+	height: 6px;
 }
 
-.zone-body::-webkit-scrollbar-thumb,
-.glist-body::-webkit-scrollbar-thumb,
-.note-list::-webkit-scrollbar-thumb,
-.note-text::-webkit-scrollbar-thumb {
-	background: #232a33;
-	border-radius: 5px;
+::-webkit-scrollbar-thumb {
+	background: rgba(255, 255, 255, 0.12);
+	border-radius: 3px;
 }
 
-.zone-body::-webkit-scrollbar-track,
-.glist-body::-webkit-scrollbar-track,
-.note-list::-webkit-scrollbar-track,
-.note-text::-webkit-scrollbar-track {
+::-webkit-scrollbar-thumb:hover {
+	background: rgba(255, 255, 255, 0.22);
+}
+
+::-webkit-scrollbar-track {
+	background: transparent;
+}
+
+::-webkit-scrollbar-corner {
 	background: transparent;
 }
 
