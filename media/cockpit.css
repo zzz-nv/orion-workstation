@@ -907,11 +907,6 @@ button {
 	outline: none;
 }
 
-.note-text:empty::before {
-	content: 'Start typing\u2026';
-	color: var(--faint);
-}
-
 .note-text h1 {
 	font-size: 1.5em;
 	font-weight: 700;

@@ -150,7 +150,7 @@ function handleMessage(message) {
 		if (currentNote === message.name) {
 			currentNote = '';
 			noteName.value = '';
-			noteText.value = '';
+			noteText.innerHTML = '';
 			setEditorEnabled(false);
 		}
 	} else if (message.type === 'push-done') {
