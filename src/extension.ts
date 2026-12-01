@@ -595,6 +595,7 @@ function handleMessage(message: unknown) {
 				}
 			}
 
+			server?.send({ type: 'amend-done' });
 			await refreshGit();
 		});
 		return;

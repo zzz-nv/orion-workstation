@@ -112,6 +112,9 @@ function handleMessage(message) {
 			raw: message.raw === true,
 			detail: message.detail === true,
 		});
+	} else if (message.type === 'amend-done') {
+		amending = false;
+		updatePushButton();
 	} else if (message.type === 'commit-done') {
 		committing = false;
 		commitPushing = false;
@@ -1032,6 +1035,7 @@ const pushToggle = document.getElementById('push-toggle');
 let committing = false;
 let pushing = false;
 let commitPushing = false;
+let amending = false;
 let aheadCount = 0;
 let hasUpstream = false;
 let pushAfterCommit = false;
@@ -1079,7 +1083,7 @@ pushToggle.addEventListener('click', () => {
 });
 
 function updatePushButton() {
-	pushButton.disabled = pushing || commitPushing || (aheadCount === 0 && hasUpstream);
+	pushButton.disabled = pushing || commitPushing || amending || (aheadCount === 0 && hasUpstream);
 	pushButton.firstChild.textContent = pushing ? 'Pushing ' : 'Push ';
 }
 
@@ -1284,6 +1288,8 @@ async function renameCommit(commit) {
 		return;
 	}
 	closeHistory();
+	amending = true;
+	updatePushButton();
 	send({ type: 'git-amend', message: message.trim() });
 }
 
