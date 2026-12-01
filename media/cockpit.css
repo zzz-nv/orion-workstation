@@ -807,6 +807,13 @@ button {
 	gap: 0.15em;
 }
 
+.filter-sep {
+	width: 1px;
+	align-self: stretch;
+	margin: 0.3em 0.4em;
+	background: var(--line);
+}
+
 .chip {
 	background: none;
 	border: 1px solid transparent;

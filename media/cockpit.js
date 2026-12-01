@@ -860,22 +860,31 @@ function renderOutput() {
 }
 
 function renderFilters() {
-	const chips = ['all', ...sources];
+	const core = ['all', 'git', 'cmd'];
+	const serverChips = sources.filter((name) => !core.includes(name));
 
-	outFilters.replaceChildren(
-		...chips.map((name) => {
-			const chip = document.createElement('button');
-			chip.type = 'button';
-			chip.className = 'chip' + (selectedSource === name ? ' is-on' : '');
-			chip.textContent = name === 'all' ? 'All' : name;
-			chip.addEventListener('click', () => {
-				selectedSource = name;
-				renderFilters();
-				renderOutput();
-			});
-			return chip;
-		})
-	);
+	const makeChip = (name) => {
+		const chip = document.createElement('button');
+		chip.type = 'button';
+		chip.className = 'chip' + (selectedSource === name ? ' is-on' : '');
+		chip.textContent = name === 'all' ? 'All' : name;
+		chip.addEventListener('click', () => {
+			selectedSource = name;
+			renderFilters();
+			renderOutput();
+		});
+		return chip;
+	};
+
+	const nodes = core.map(makeChip);
+
+	if (serverChips.length > 0) {
+		const separator = document.createElement('span');
+		separator.className = 'filter-sep';
+		nodes.push(separator, ...serverChips.map(makeChip));
+	}
+
+	outFilters.replaceChildren(...nodes);
 }
 
 function resetOutput() {
