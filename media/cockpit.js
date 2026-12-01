@@ -530,6 +530,55 @@ document.addEventListener('keydown', (event) => {
 	}
 });
 
+/* ---------- typed confirmation ---------- */
+
+const phraseModal = document.getElementById('phrase-modal');
+const phraseText = document.getElementById('phrase-text');
+const phraseInput = document.getElementById('phrase-input');
+const phraseOk = document.getElementById('phrase-ok');
+const phraseCancel = document.getElementById('phrase-cancel');
+let phraseResolve = null;
+
+function typeConfirm(text, okLabel) {
+	phraseText.textContent = text;
+	phraseOk.textContent = okLabel;
+	phraseInput.value = '';
+	phraseOk.disabled = true;
+	phraseModal.hidden = false;
+	phraseInput.focus();
+
+	return new Promise((resolve) => {
+		phraseResolve = resolve;
+	});
+}
+
+function closePhrase(result) {
+	phraseModal.hidden = true;
+	const resolve = phraseResolve;
+	phraseResolve = null;
+	if (resolve) {
+		resolve(result);
+	}
+}
+
+phraseInput.addEventListener('input', () => {
+	phraseOk.disabled = phraseInput.value.trim().toLowerCase() !== 'confirm';
+});
+phraseOk.addEventListener('click', () => closePhrase(true));
+phraseCancel.addEventListener('click', () => closePhrase(false));
+phraseModal.addEventListener('click', (event) => {
+	if (event.target === phraseModal) {
+		closePhrase(false);
+	}
+});
+phraseInput.addEventListener('keydown', (event) => {
+	if (event.key === 'Escape') {
+		closePhrase(false);
+	} else if (event.key === 'Enter' && !phraseOk.disabled) {
+		closePhrase(true);
+	}
+});
+
 /* ---------- servers ---------- */
 
 const serverList = document.getElementById('server-list');
@@ -1340,6 +1389,13 @@ async function resetAction(commit, mode) {
 	const choice = await confirmAction(text, okLabel, extraLabel);
 	if (!choice) {
 		return;
+	}
+
+	if (choice === 'extra' && mode === 'hard') {
+		const typed = await typeConfirm(text, `${okLabel} & push`);
+		if (!typed) {
+			return;
+		}
 	}
 
 	closeHistory();

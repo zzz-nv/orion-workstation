@@ -209,6 +209,22 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 	</div>
 </div>
 
+<div class="modal-backdrop" id="phrase-modal" hidden>
+	<div class="modal">
+		<div class="modal-title">Discard &amp; push</div>
+		<div class="modal-text" id="phrase-text"></div>
+		<label class="field">
+			<span>Type confirm</span>
+			<input id="phrase-input" type="text" spellcheck="false" autocomplete="off" />
+		</label>
+		<div class="modal-actions">
+			<span class="head-spacer"></span>
+			<button class="modal-btn" id="phrase-cancel" type="button">Cancel</button>
+			<button class="modal-btn is-danger" id="phrase-ok" type="button" disabled>Discard &amp; push</button>
+		</div>
+	</div>
+</div>
+
 <script src="${options.scriptHref}" defer></script>
 </body>
 </html>`;

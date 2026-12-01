@@ -955,6 +955,16 @@ button {
 	background: #ef7f88;
 }
 
+.modal-btn:disabled {
+	opacity: 0.4;
+	cursor: default;
+	pointer-events: none;
+}
+
+#phrase-modal {
+	z-index: 140;
+}
+
 /* ---------- notes ---------- */
 
 .notes-body {
