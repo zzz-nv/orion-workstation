@@ -4,6 +4,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { buildGitState, checkoutBranch, commitChanges, commitCount, commitFileList, emptyGitState, getGitApi, GitRepository, listBranches, pushChanges, recentCommits, shortHead, stageAll, stageFile, unstageAll, unstageFile } from './git';
 import { OrionServer, startServer } from './server';
+import { loadServers, saveServers, ServerConfig } from './servers';
 import { createNote, deleteNote, ensureExcluded, listNotes, readNote, renameNote, writeNote } from './notes';
 import { SettingsStore } from './settings';
 import { looksLikeServer, runCommand, RunningCommand } from './runner';
@@ -19,6 +20,10 @@ let pollTimer: NodeJS.Timeout | undefined;
 let lastSent = '';
 let commitWithPushRunning = false;
 let activeRun: RunningCommand | undefined;
+let servers: ServerConfig[] = [];
+const runningServers = new Map<string, RunningCommand>();
+const stoppingServers = new Set<string>();
+const crashedServers = new Set<string>();
 
 /** All git writes go through this queue so add/commit/push never collide on the index lock. */
 let gitQueue: Promise<unknown> = Promise.resolve();
@@ -150,11 +155,67 @@ function pushCwd() {
 	server?.send({ type: 'cwd', name: folder ? folder.uri.fsPath : '' });
 }
 
+function pushServers() {
+	server?.send({
+		type: 'servers',
+		list: servers.map((entry) => ({
+			...entry,
+			status: runningServers.has(entry.id)
+				? 'running'
+				: crashedServers.has(entry.id)
+					? 'crashed'
+					: 'stopped',
+		})),
+	});
+}
+
+function startServerById(id: string) {
+	const config = servers.find((entry) => entry.id === id);
+	const folder = folderPath();
+
+	if (!config || !folder || runningServers.has(id)) {
+		return;
+	}
+
+	crashedServers.delete(id);
+	stoppingServers.delete(id);
+	sendLog(config.name, 'starting', 'plain');
+	sendLog(config.name, config.command, 'plain', false, true);
+
+	const child = runCommand(folder, config.command, {
+		onLine: (line, stream) => sendLog(config.name, line, stream === 'err' ? 'stderr' : 'plain', true, true),
+		onExit: (code) => {
+			runningServers.delete(id);
+			const wasStopping = stoppingServers.delete(id);
+			const ok = code === 0 || code === null || wasStopping;
+
+			if (!ok) {
+				crashedServers.add(id);
+			}
+
+			sendLog(config.name, ok ? 'stopped' : `crashed (exit ${code})`, ok ? 'plain' : 'error');
+			pushServers();
+		},
+	});
+
+	runningServers.set(id, child);
+	pushServers();
+}
+
+function stopServerById(id: string) {
+	const child = runningServers.get(id);
+	if (!child) {
+		return;
+	}
+	stoppingServers.add(id);
+	child.cancel();
+}
+
 function handleMessage(message: unknown) {
 	if (!message || typeof message !== 'object') {
 		return;
 	}
-	const payload = message as { type?: string; path?: unknown; message?: unknown; push?: unknown; branch?: unknown; remote?: unknown; key?: unknown; value?: unknown; name?: unknown; text?: unknown; from?: unknown; command?: unknown };
+	const payload = message as { type?: string; path?: unknown; message?: unknown; push?: unknown; branch?: unknown; remote?: unknown; key?: unknown; value?: unknown; name?: unknown; text?: unknown; from?: unknown; command?: unknown; id?: unknown };
 
 	if (payload.type === 'ready') {
 		// A new window must always receive a full snapshot, even if the state
@@ -165,6 +226,62 @@ function handleMessage(message: unknown) {
 		pushCwd();
 		pushGit();
 		pushNotes();
+		pushServers();
+		return;
+	}
+
+	if (payload.type === 'server-save') {
+		const folder = folderPath();
+		if (!folder) {
+			return;
+		}
+
+		const name = typeof payload.name === 'string' ? payload.name.trim() : '';
+		const command = typeof payload.command === 'string' ? payload.command.trim() : '';
+		if (!name || !command) {
+			return;
+		}
+
+		const id = typeof payload.id === 'string' ? payload.id : '';
+		const existing = servers.find((entry) => entry.id === id);
+
+		if (existing) {
+			existing.name = name;
+			existing.command = command;
+		} else {
+			servers.push({ id: Date.now().toString(36), name, command });
+		}
+
+		saveServers(folder, servers);
+		pushServers();
+		return;
+	}
+
+	if (payload.type === 'server-delete' && typeof payload.id === 'string') {
+		const folder = folderPath();
+		stopServerById(payload.id);
+		servers = servers.filter((entry) => entry.id !== payload.id);
+		crashedServers.delete(payload.id);
+		if (folder) {
+			saveServers(folder, servers);
+		}
+		pushServers();
+		return;
+	}
+
+	if (payload.type === 'server-start' && typeof payload.id === 'string') {
+		startServerById(payload.id);
+		return;
+	}
+
+	if (payload.type === 'server-stop' && typeof payload.id === 'string') {
+		stopServerById(payload.id);
+		return;
+	}
+
+	if (payload.type === 'server-restart' && typeof payload.id === 'string') {
+		stopServerById(payload.id);
+		setTimeout(() => startServerById(payload.id as string), 600);
 		return;
 	}
 
@@ -483,6 +600,7 @@ export function activate(context: vscode.ExtensionContext) {
 	const workspaceFolder = folderPath();
 	if (workspaceFolder) {
 		ensureExcluded(workspaceFolder);
+		servers = loadServers(workspaceFolder);
 	}
 
 	const openCockpit = vscode.commands.registerCommand('orion.openCockpit', async () => {
@@ -517,6 +635,11 @@ export function activate(context: vscode.ExtensionContext) {
 }
 
 export function deactivate() {
+	for (const child of runningServers.values()) {
+		child.cancel();
+	}
+	runningServers.clear();
+
 	if (gitTimer) {
 		clearTimeout(gitTimer);
 	}

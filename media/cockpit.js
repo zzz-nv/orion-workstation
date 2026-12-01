@@ -130,6 +130,8 @@ function handleMessage(message) {
 		endRunUi(message.code);
 	} else if (message.type === 'run-refused') {
 		setRunStatus('refused', 'err');
+	} else if (message.type === 'servers') {
+		renderServers(message.list);
 	} else if (message.type === 'theme') {
 		applyTheme(message.surfaces);
 	} else if (message.type === 'notes') {
@@ -467,6 +469,139 @@ document.addEventListener('keydown', (event) => {
 	} else if (event.key === 'Enter') {
 		closeModal(true);
 	}
+});
+
+/* ---------- servers ---------- */
+
+const serverList = document.getElementById('server-list');
+const serverAdd = document.getElementById('server-add');
+const serverDialog = document.getElementById('server-dialog');
+const serverDialogTitle = document.getElementById('server-dialog-title');
+const serverNameInput = document.getElementById('server-name');
+const serverCommandInput = document.getElementById('server-command');
+const serverSave = document.getElementById('server-save');
+const serverCancel = document.getElementById('server-cancel');
+const serverDelete = document.getElementById('server-delete');
+
+let editingServerId = '';
+
+function actionButton(glyph, title, disabled, onClick) {
+	const button = document.createElement('button');
+	button.type = 'button';
+	button.className = 'icon-btn';
+	button.textContent = glyph;
+	button.title = title;
+	button.disabled = disabled;
+	button.addEventListener('click', (event) => {
+		event.stopPropagation();
+		onClick();
+	});
+	return button;
+}
+
+function buildServerRow(entry) {
+	const row = document.createElement('div');
+	row.className = 'server-row';
+
+	const dot = document.createElement('span');
+	dot.className =
+		'dot' +
+		(entry.status === 'running' ? ' dot-on' : '') +
+		(entry.status === 'crashed' ? ' dot-err' : '');
+
+	const name = document.createElement('span');
+	name.className = 'server-name';
+	name.textContent = entry.name;
+
+	const command = document.createElement('span');
+	command.className = 'server-command';
+	command.textContent = entry.command;
+	command.title = entry.command;
+
+	const actions = document.createElement('span');
+	actions.className = 'row-actions';
+	actions.append(
+		actionButton('\u25b6', 'Start', entry.status === 'running', () =>
+			send({ type: 'server-start', id: entry.id })
+		),
+		actionButton('\u21bb', 'Restart', entry.status !== 'running', () =>
+			send({ type: 'server-restart', id: entry.id })
+		),
+		actionButton('\u25a0', 'Stop', entry.status !== 'running', () =>
+			send({ type: 'server-stop', id: entry.id })
+		)
+	);
+
+	row.append(dot, name, actions, command);
+
+	row.addEventListener('click', (event) => {
+		if (event.target.closest('button')) {
+			return;
+		}
+		openServerDialog(entry);
+	});
+
+	return row;
+}
+
+function renderServers(list) {
+	serverList.replaceChildren(...list.map(buildServerRow));
+}
+
+function openServerDialog(entry) {
+	editingServerId = entry ? entry.id : '';
+	serverDialogTitle.textContent = entry ? 'Edit server' : 'New server';
+	serverNameInput.value = entry ? entry.name : '';
+	serverCommandInput.value = entry ? entry.command : '';
+	serverDelete.hidden = !entry;
+	serverDialog.hidden = false;
+	serverNameInput.focus();
+}
+
+function closeServerDialog() {
+	serverDialog.hidden = true;
+	editingServerId = '';
+}
+
+function saveServerDialog() {
+	const name = serverNameInput.value.trim();
+	const command = serverCommandInput.value.trim();
+
+	if (!name || !command) {
+		return;
+	}
+
+	send({ type: 'server-save', id: editingServerId || undefined, name, command });
+	closeServerDialog();
+}
+
+serverAdd.addEventListener('click', () => openServerDialog());
+serverCancel.addEventListener('click', closeServerDialog);
+serverSave.addEventListener('click', saveServerDialog);
+serverDialog.addEventListener('click', (event) => {
+	if (event.target === serverDialog) {
+		closeServerDialog();
+	}
+});
+
+for (const input of [serverNameInput, serverCommandInput]) {
+	input.addEventListener('keydown', (event) => {
+		if (event.key === 'Enter') {
+			saveServerDialog();
+		}
+	});
+}
+
+serverDelete.addEventListener('click', async () => {
+	if (!editingServerId) {
+		return;
+	}
+	const ok = await confirmAction('Delete this server?', 'Delete');
+	if (!ok) {
+		return;
+	}
+	send({ type: 'server-delete', id: editingServerId });
+	closeServerDialog();
 });
 
 /* ---------- terminal ---------- */

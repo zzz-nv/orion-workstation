@@ -22,40 +22,10 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 	<section class="zone zone-servers">
 		<header class="zone-head">
 			<span class="zone-title">Servers</span>
-			<button class="ghost-btn" type="button">+ Add</button>
+			<span class="head-spacer"></span>
+			<button class="ghost-btn" id="server-add" type="button">+ Add</button>
 		</header>
-		<div class="zone-body">
-			<div class="server-row">
-				<span class="dot dot-on"></span>
-				<span class="server-name">dev</span>
-				<span class="server-port">:3000</span>
-				<span class="row-actions">
-					<button class="icon-btn" type="button">&#9654;</button>
-					<button class="icon-btn" type="button">&#8635;</button>
-					<button class="icon-btn" type="button">&#9632;</button>
-				</span>
-			</div>
-			<div class="server-row">
-				<span class="dot"></span>
-				<span class="server-name">api</span>
-				<span class="server-port">:3001</span>
-				<span class="row-actions">
-					<button class="icon-btn" type="button">&#9654;</button>
-					<button class="icon-btn is-muted" type="button">&#8635;</button>
-					<button class="icon-btn is-muted" type="button">&#9632;</button>
-				</span>
-			</div>
-			<div class="server-row">
-				<span class="dot dot-err"></span>
-				<span class="server-name">worker</span>
-				<span class="server-port">&mdash;</span>
-				<span class="row-actions">
-					<button class="icon-btn" type="button">&#9654;</button>
-					<button class="icon-btn" type="button">&#8635;</button>
-					<button class="icon-btn is-muted" type="button">&#9632;</button>
-				</span>
-			</div>
-		</div>
+		<div class="zone-body" id="server-list"></div>
 	</section>
 
 	<section class="zone zone-git">
@@ -158,6 +128,26 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 		<div class="modal-actions">
 			<button class="modal-btn" id="modal-cancel" type="button">Cancel</button>
 			<button class="modal-btn is-danger" id="modal-ok" type="button">Ok</button>
+		</div>
+	</div>
+</div>
+
+<div class="modal-backdrop" id="server-dialog" hidden>
+	<div class="modal">
+		<div class="modal-title" id="server-dialog-title">New server</div>
+		<label class="field">
+			<span>Name</span>
+			<input id="server-name" type="text" spellcheck="false" autocomplete="off" />
+		</label>
+		<label class="field">
+			<span>Command</span>
+			<input id="server-command" type="text" spellcheck="false" autocomplete="off" />
+		</label>
+		<div class="modal-actions">
+			<button class="modal-btn is-danger" id="server-delete" type="button">Delete</button>
+			<span class="head-spacer"></span>
+			<button class="modal-btn" id="server-cancel" type="button">Cancel</button>
+			<button class="modal-btn is-primary" id="server-save" type="button">Save</button>
 		</div>
 	</div>
 </div>

@@ -195,15 +195,28 @@ button {
 	color: var(--faint);
 }
 
+.icon-btn:disabled {
+	opacity: 0.35;
+	cursor: default;
+	pointer-events: none;
+}
+
 /* ---------- servers ---------- */
 
 .server-row {
 	display: grid;
-	grid-template-columns: 0.6em minmax(0, 1fr) auto auto;
+	grid-template-columns: 0.6em minmax(0, 1fr) auto;
+	grid-template-rows: auto auto;
+	row-gap: 0.1em;
 	align-items: center;
-	gap: 0.8em;
-	height: 3.2em;
-	padding: 0 1.4em 0 1.4em;
+	column-gap: 0.8em;
+	height: 3.6em;
+	padding: 0 1.2em 0 1.4em;
+	cursor: pointer;
+}
+
+.server-row:hover {
+	background: var(--raised);
 }
 
 .server-name {
@@ -211,6 +224,17 @@ button {
 	text-overflow: ellipsis;
 	white-space: nowrap;
 	font-weight: 500;
+}
+
+.server-command {
+	grid-column: 2;
+	grid-row: 2;
+	font-family: var(--mono);
+	font-size: 0.8em;
+	color: var(--faint);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .server-port {
@@ -587,6 +611,53 @@ button {
 	line-height: 1.5;
 	margin-bottom: 1.3em;
 	word-break: break-word;
+}
+
+.modal-title {
+	font-size: 0.85em;
+	font-weight: 700;
+	letter-spacing: 0.09em;
+	text-transform: uppercase;
+	color: var(--text);
+	margin-bottom: 1em;
+}
+
+.field {
+	display: block;
+	margin-bottom: 0.8em;
+}
+
+.field span {
+	display: block;
+	font-size: 0.78em;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--faint);
+	margin-bottom: 0.3em;
+}
+
+.field input {
+	width: 100%;
+	height: 2.4em;
+	background: var(--bg);
+	border: 1px solid var(--line);
+	border-radius: 5px;
+	padding: 0 0.7em;
+	color: var(--text);
+	font-family: var(--mono);
+	font-size: 0.95em;
+	outline: none;
+}
+
+.field input:focus {
+	border-color: #3a4552;
+}
+
+.modal-btn.is-primary {
+	background: var(--accent);
+	border-color: transparent;
+	color: #0a0c0f;
+	font-weight: 600;
 }
 
 .modal-actions {
