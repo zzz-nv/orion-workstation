@@ -7,7 +7,32 @@ export interface ThemeSurfaces {
 	panel: string;
 	panel2: string;
 	line: string;
+	ansi: string[];
 }
+
+const ANSI_KEYS = [
+	'terminal.ansiBlack',
+	'terminal.ansiRed',
+	'terminal.ansiGreen',
+	'terminal.ansiYellow',
+	'terminal.ansiBlue',
+	'terminal.ansiMagenta',
+	'terminal.ansiCyan',
+	'terminal.ansiWhite',
+	'terminal.ansiBrightBlack',
+	'terminal.ansiBrightRed',
+	'terminal.ansiBrightGreen',
+	'terminal.ansiBrightYellow',
+	'terminal.ansiBrightBlue',
+	'terminal.ansiBrightMagenta',
+	'terminal.ansiBrightCyan',
+	'terminal.ansiBrightWhite',
+];
+
+const ANSI_FALLBACK = [
+	'#000000', '#cd3131', '#0dbc79', '#e5e510', '#2472c8', '#bc3fbc', '#11a8cd', '#e5e5e5',
+	'#666666', '#f14c4c', '#23d18b', '#f5f543', '#3b8eea', '#d670d6', '#29b8db', '#e5e5e5',
+];
 
 interface ThemeContribution {
 	label?: string;
@@ -52,7 +77,12 @@ export function resolveThemeSurfaces(): ThemeSurfaces | null {
 			const panel2 = colors['panel.background'] ?? panel;
 			const line = colors['panel.border'] ?? colors['editorGroup.border'] ?? panel2;
 
-			return { bg, panel, panel2, line };
+			const customizations = vscode.workspace
+				.getConfiguration('workbench')
+				.get<Record<string, string>>('colorCustomizations', {});
+			const ansi = ANSI_KEYS.map((key, index) => customizations[key] ?? colors[key] ?? ANSI_FALLBACK[index]);
+
+			return { bg, panel, panel2, line, ansi };
 		}
 	}
 

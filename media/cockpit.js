@@ -42,6 +42,11 @@ function applyTheme(surfaces) {
 	// the output band, one step up for hovers and the active row.
 	root.style.setProperty('--sunken', darken(surfaces.panel, 0.06) || surfaces.panel);
 	root.style.setProperty('--raised', lighten(surfaces.panel2, 0.06) || surfaces.panel2);
+
+	if (Array.isArray(surfaces.ansi) && surfaces.ansi.length === 16) {
+		ansiPalette = surfaces.ansi.slice();
+		renderOutput();
+	}
 }
 
 function hexToRgb(hex) {
@@ -1093,9 +1098,11 @@ const ANSI_COLORS = [
 	'#666666', '#f14c4c', '#23d18b', '#f5f543', '#3b8eea', '#d670d6', '#29b8db', '#e5e5e5',
 ];
 
+let ansiPalette = ANSI_COLORS.slice();
+
 function ansi256(index) {
 	if (index < 16) {
-		return ANSI_COLORS[index];
+		return ansiPalette[index];
 	}
 	if (index >= 232) {
 		const level = 8 + (index - 232) * 10;
@@ -1134,17 +1141,17 @@ function applyAnsiCodes(state, codes) {
 		} else if (code === 24) {
 			state.underline = false;
 		} else if (code >= 30 && code <= 37) {
-			state.fg = ANSI_COLORS[code - 30];
+			state.fg = ansiPalette[code - 30];
 		} else if (code === 39) {
 			state.fg = null;
 		} else if (code >= 40 && code <= 47) {
-			state.bg = ANSI_COLORS[code - 40];
+			state.bg = ansiPalette[code - 40];
 		} else if (code === 49) {
 			state.bg = null;
 		} else if (code >= 90 && code <= 97) {
-			state.fg = ANSI_COLORS[code - 90 + 8];
+			state.fg = ansiPalette[code - 90 + 8];
 		} else if (code >= 100 && code <= 107) {
-			state.bg = ANSI_COLORS[code - 100 + 8];
+			state.bg = ansiPalette[code - 100 + 8];
 		} else if (code === 38 || code === 48) {
 			const target = code === 38 ? 'fg' : 'bg';
 			const mode = parts[i + 1];
