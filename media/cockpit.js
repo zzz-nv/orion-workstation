@@ -1086,6 +1086,129 @@ function submitPush() {
 
 pushButton.addEventListener('click', submitPush);
 
+/* ---------- ansi ---------- */
+
+const ANSI_COLORS = [
+	'#000000', '#cd3131', '#0dbc79', '#e5e510', '#2472c8', '#bc3fbc', '#11a8cd', '#e5e5e5',
+	'#666666', '#f14c4c', '#23d18b', '#f5f543', '#3b8eea', '#d670d6', '#29b8db', '#e5e5e5',
+];
+
+function ansi256(index) {
+	if (index < 16) {
+		return ANSI_COLORS[index];
+	}
+	if (index >= 232) {
+		const level = 8 + (index - 232) * 10;
+		return `rgb(${level}, ${level}, ${level})`;
+	}
+
+	const value = index - 16;
+	const step = (n) => (n === 0 ? 0 : 55 + n * 40);
+	const r = Math.floor(value / 36);
+	const g = Math.floor((value % 36) / 6);
+	const b = value % 6;
+	return `rgb(${step(r)}, ${step(g)}, ${step(b)})`;
+}
+
+function applyAnsiCodes(state, codes) {
+	const parts = codes.split(';').map((part) => (part === '' ? 0 : Number(part)));
+
+	for (let i = 0; i < parts.length; i += 1) {
+		const code = parts[i];
+
+		if (code === 0) {
+			state.fg = null;
+			state.bg = null;
+			state.bold = false;
+			state.dim = false;
+			state.underline = false;
+		} else if (code === 1) {
+			state.bold = true;
+		} else if (code === 2) {
+			state.dim = true;
+		} else if (code === 4) {
+			state.underline = true;
+		} else if (code === 22) {
+			state.bold = false;
+			state.dim = false;
+		} else if (code === 24) {
+			state.underline = false;
+		} else if (code >= 30 && code <= 37) {
+			state.fg = ANSI_COLORS[code - 30];
+		} else if (code === 39) {
+			state.fg = null;
+		} else if (code >= 40 && code <= 47) {
+			state.bg = ANSI_COLORS[code - 40];
+		} else if (code === 49) {
+			state.bg = null;
+		} else if (code >= 90 && code <= 97) {
+			state.fg = ANSI_COLORS[code - 90 + 8];
+		} else if (code >= 100 && code <= 107) {
+			state.bg = ANSI_COLORS[code - 100 + 8];
+		} else if (code === 38 || code === 48) {
+			const target = code === 38 ? 'fg' : 'bg';
+			const mode = parts[i + 1];
+
+			if (mode === 5) {
+				state[target] = ansi256(parts[i + 2]);
+				i += 2;
+			} else if (mode === 2) {
+				state[target] = `rgb(${parts[i + 2]}, ${parts[i + 3]}, ${parts[i + 4]})`;
+				i += 4;
+			}
+		}
+	}
+}
+
+function appendAnsiSpan(parent, text, state) {
+	if (!text) {
+		return;
+	}
+
+	const span = document.createElement('span');
+	span.textContent = text;
+
+	if (state.fg) {
+		span.style.color = state.fg;
+	}
+	if (state.bg) {
+		span.style.backgroundColor = state.bg;
+	}
+	if (state.bold) {
+		span.style.fontWeight = '600';
+	}
+	if (state.dim) {
+		span.style.opacity = '0.7';
+	}
+	if (state.underline) {
+		span.style.textDecoration = 'underline';
+	}
+
+	parent.append(span);
+}
+
+function ansiFragment(text) {
+	const cleaned = text
+		.replace(/\u001b\][^\u0007]*(\u0007|\u001b\\)/g, '')
+		.replace(/\u001b\[[0-9;?]*[A-LN-Za-ln-z]/g, '');
+
+	const fragment = document.createDocumentFragment();
+	const state = { fg: null, bg: null, bold: false, dim: false, underline: false };
+	const pattern = /\u001b\[([0-9;]*)m/g;
+	let last = 0;
+	let match = pattern.exec(cleaned);
+
+	while (match) {
+		appendAnsiSpan(fragment, cleaned.slice(last, match.index), state);
+		applyAnsiCodes(state, match[1]);
+		last = pattern.lastIndex;
+		match = pattern.exec(cleaned);
+	}
+
+	appendAnsiSpan(fragment, cleaned.slice(last), state);
+	return fragment;
+}
+
 /* ---------- output ---------- */
 
 const outBody = document.getElementById('out-body');
@@ -1122,7 +1245,9 @@ function appendRow(entry, scroll = true) {
 
 	const row = document.createElement('div');
 	row.className =
-		'out-line' + (continues ? ' is-cont' : '') + (entry.detail && !entry.raw ? ' is-detail' : '');
+		'out-line' +
+		(continues ? ' is-cont' : ' is-start') +
+		(entry.detail && !entry.raw ? ' is-detail' : '');
 
 	const source = document.createElement('span');
 	source.className = 'src src-' + (entry.source || 'cmd');
@@ -1131,7 +1256,12 @@ function appendRow(entry, scroll = true) {
 	const text = document.createElement('span');
 	text.className =
 		'msg' + (entry.tone === 'error' ? ' is-error' : '') + (entry.tone === 'stderr' ? ' is-stderr' : '');
-	text.textContent = entry.text;
+
+	if (entry.text.includes('\u001b[')) {
+		text.append(ansiFragment(entry.text));
+	} else {
+		text.textContent = entry.text;
+	}
 
 	row.append(source, text);
 	outBody.append(row);

@@ -1079,13 +1079,18 @@ button {
 	padding: 0.5em 0;
 	font-family: var(--mono);
 	font-size: 0.95em;
+	line-height: 1.45;
 }
 
 .out-line {
 	display: grid;
 	grid-template-columns: 4em minmax(0, 1fr);
 	gap: 0.8em;
-	padding: 0.2em 1.4em;
+	padding: 0 1.4em;
+}
+
+.out-line.is-start:not(:first-child) {
+	margin-top: 0.8em;
 }
 
 .out-line.is-cont .src {
@@ -1098,12 +1103,11 @@ button {
 
 .src {
 	font-size: 0.85em;
-	line-height: 1.6em;
+	line-height: 1.45em;
 	text-align: center;
 	border-radius: 3px;
 	padding: 0 0.35em;
 	align-self: start;
-	margin-top: 0.05em;
 }
 
 .src-dev { color: var(--amber); background: rgba(217, 164, 91, 0.1); }
@@ -1116,7 +1120,6 @@ button {
 	color: #aab3bf;
 	white-space: pre-wrap;
 	word-break: break-word;
-	padding-top: 0.08em;
 }
 
 .msg.is-error {

@@ -10,8 +10,6 @@ export interface RunningCommand {
 	cancel(): void;
 }
 
-const ANSI = /\u001b\[[0-9;?]*[ -/]*[@-~]/g;
-
 /** Commands that are servers in disguise: they never exit, so the strip would lock forever. */
 const SERVER_PATTERNS = [
 	/^(npm|pnpm|yarn|bun)\s+(run\s+)?(dev|start)\b/i,
@@ -35,15 +33,14 @@ export function runCommand(cwd: string, command: string, callbacks: RunCallbacks
 	let pending = '';
 
 	const push = (chunk: string, stream: 'out' | 'err', flushAll: boolean) => {
-		pending += chunk.replace(ANSI, '');
-		const parts = pending.split(/\r\n|\n|\r/);
+		pending += chunk;
+		const parts = pending.split('\n');
 		pending = flushAll ? '' : (parts.pop() ?? '');
 
 		for (const part of parts) {
-			const line = part.trimEnd();
-			if (line.length > 0) {
-				callbacks.onLine(line, stream);
-			}
+			// A carriage return overwrites the current line, like a terminal.
+			const line = part.slice(part.lastIndexOf('\r') + 1);
+			callbacks.onLine(line.replace(/\r/g, ''), stream);
 		}
 	};
 
