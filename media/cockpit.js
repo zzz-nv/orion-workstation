@@ -143,7 +143,7 @@ function handleMessage(message) {
 	} else if (message.type === 'note-renamed') {
 		if (currentNote === message.from) {
 			currentNote = message.name;
-			noteName.value = message.name.replace(/\.md$/i, '');
+			noteName.value = baseName(message.name);
 			markActiveNote();
 		}
 	} else if (message.type === 'note-deleted') {
@@ -324,14 +324,24 @@ const noteName = document.getElementById('note-name');
 const noteText = document.getElementById('note-text');
 const noteNew = document.getElementById('note-new');
 const noteDelete = document.getElementById('note-delete');
+const noteTools = document.getElementById('note-tools');
 
 let currentNote = '';
 let saveTimer = undefined;
 
+function isHtmlNote(name) {
+	return /\.html$/i.test(name);
+}
+
+function baseName(name) {
+	return name.replace(/\.(md|html)$/i, '');
+}
+
 function setEditorEnabled(enabled) {
-	noteText.disabled = !enabled;
+	noteText.setAttribute('contenteditable', enabled ? 'true' : 'false');
 	noteName.disabled = !enabled;
 	noteDelete.disabled = !enabled;
+	noteTools.classList.toggle('is-disabled', !enabled);
 }
 
 setEditorEnabled(false);
@@ -341,7 +351,7 @@ function renderNotes(list) {
 		...list.map((note) => {
 			const row = document.createElement('div');
 			row.className = 'note-item' + (note.name === currentNote ? ' is-active' : '');
-			row.textContent = note.name.replace(/\.md$/i, '');
+			row.textContent = baseName(note.name);
 			row.title = note.name;
 			row.addEventListener('click', () => openNote(note.name));
 			return row;
@@ -363,8 +373,19 @@ function openNote(name) {
 
 function showNote(name, text) {
 	currentNote = name;
-	noteName.value = name.replace(/\.md$/i, '');
-	noteText.value = text;
+	noteName.value = baseName(name);
+
+	if (isHtmlNote(name)) {
+		noteText.innerHTML = text;
+	} else {
+		noteText.textContent = '';
+		for (const line of text.split(/\r?\n/)) {
+			const row = document.createElement('div');
+			row.textContent = line || '\u00a0';
+			noteText.append(row);
+		}
+	}
+
 	setEditorEnabled(true);
 	markActiveNote();
 }
@@ -389,7 +410,9 @@ function flushSave() {
 	}
 	clearTimeout(saveTimer);
 	saveTimer = undefined;
-	send({ type: 'note-save', name: currentNote, text: noteText.value });
+
+	const text = isHtmlNote(currentNote) ? noteText.innerHTML : noteText.innerText;
+	send({ type: 'note-save', name: currentNote, text });
 }
 
 noteText.addEventListener('input', scheduleSave);
@@ -400,7 +423,7 @@ noteName.addEventListener('blur', () => {
 		return;
 	}
 	const next = noteName.value.trim();
-	const current = currentNote.replace(/\.md$/i, '');
+	const current = baseName(currentNote);
 	if (!next || next === current) {
 		noteName.value = current;
 		return;
@@ -412,7 +435,7 @@ noteName.addEventListener('keydown', (event) => {
 	if (event.key === 'Enter') {
 		noteName.blur();
 	} else if (event.key === 'Escape') {
-		noteName.value = currentNote.replace(/\.md$/i, '');
+		noteName.value = baseName(currentNote);
 		noteName.blur();
 	}
 });
@@ -862,6 +885,117 @@ cmdField.addEventListener('keydown', (event) => {	if (running) {
 		if (command) {
 			send({ type: 'run', command });
 		}
+	}
+});
+
+/* ---------- note formatting ---------- */
+
+const DEFAULT_TEXT = '#ccd3dd';
+
+let stickyColor = DEFAULT_TEXT;
+let savedRange = null;
+
+function restoreSelection() {
+	if (!savedRange) {
+		return false;
+	}
+	const selection = window.getSelection();
+	if (!selection) {
+		return false;
+	}
+	selection.removeAllRanges();
+	selection.addRange(savedRange);
+	return true;
+}
+
+document.addEventListener('selectionchange', () => {
+	const selection = window.getSelection();
+	if (!selection || selection.rangeCount === 0) {
+		return;
+	}
+	const range = selection.getRangeAt(0);
+	if (noteText.contains(range.commonAncestorContainer)) {
+		savedRange = range.cloneRange();
+	}
+});
+
+function applyCommand(command, value) {
+	if (!currentNote) {
+		return;
+	}
+	noteText.focus();
+	restoreSelection();
+	document.execCommand('styleWithCSS', false, true);
+	document.execCommand(command, false, value);
+	scheduleSave();
+	updateToolState();
+}
+
+function rgbOf(hex) {
+	const value = hex.replace('#', '');
+	const r = parseInt(value.slice(0, 2), 16);
+	const g = parseInt(value.slice(2, 4), 16);
+	const b = parseInt(value.slice(4, 6), 16);
+	return `rgb(${r}, ${g}, ${b})`;
+}
+
+function updateToolState() {
+	if (!currentNote) {
+		return;
+	}
+
+	const block = (document.queryCommandValue('formatBlock') || 'p').toLowerCase();
+	const normalized = ['h1', 'h2', 'h3'].includes(block) ? block : 'p';
+
+	for (const button of noteTools.querySelectorAll('[data-block]')) {
+		button.classList.toggle('is-active', button.dataset.block === normalized);
+	}
+
+	const color = document.queryCommandValue('foreColor');
+	for (const dot of noteTools.querySelectorAll('.color-dot')) {
+		dot.classList.toggle('is-active', rgbOf(dot.dataset.color) === color);
+	}
+}
+
+document.addEventListener('selectionchange', () => {
+	if (document.activeElement === noteText || noteText.contains(document.activeElement)) {
+		updateToolState();
+	}
+});
+
+for (const button of noteTools.querySelectorAll('[data-block]')) {
+	button.addEventListener('mousedown', (event) => event.preventDefault());
+	button.addEventListener('click', () => applyCommand('formatBlock', button.dataset.block));
+}
+
+for (const dot of noteTools.querySelectorAll('.color-dot')) {
+	dot.addEventListener('mousedown', (event) => event.preventDefault());
+	dot.addEventListener('click', () => {
+		stickyColor = rgbOf(dot.dataset.color);
+		applyCommand('foreColor', dot.dataset.color);
+	});
+}
+
+// New lines keep the last chosen text colour.
+noteText.addEventListener('keydown', (event) => {
+	if (event.key !== 'Enter' || event.shiftKey) {
+		return;
+	}
+
+	const color = stickyColor;
+	requestAnimationFrame(() => {
+		document.execCommand('styleWithCSS', false, true);
+		if (color && color !== rgbOf(DEFAULT_TEXT)) {
+			document.execCommand('foreColor', false, color);
+		}
+	});
+});
+
+noteText.addEventListener('paste', (event) => {
+	event.preventDefault();
+	const text = event.clipboardData ? event.clipboardData.getData('text/plain') : '';
+	if (text) {
+		document.execCommand('insertText', false, text);
 	}
 });
 

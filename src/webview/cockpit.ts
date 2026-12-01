@@ -79,6 +79,18 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 		<header class="zone-head">
 			<span class="zone-title">Notes</span>
 			<span class="head-spacer"></span>
+			<div class="note-tools" id="note-tools">
+				<button class="tool-btn" data-block="p" type="button">Body</button>
+				<button class="tool-btn" data-block="h1" type="button">H1</button>
+				<button class="tool-btn" data-block="h2" type="button">H2</button>
+				<button class="tool-btn" data-block="h3" type="button">H3</button>
+				<span class="tool-sep"></span>
+				<button class="color-dot" data-color="#ccd3dd" style="--dot: #ccd3dd" title="Default"></button>
+				<button class="color-dot" data-color="#7aa2f7" style="--dot: #7aa2f7" title="Blue"></button>
+				<button class="color-dot" data-color="#6fbf73" style="--dot: #6fbf73" title="Green"></button>
+				<button class="color-dot" data-color="#d9a45b" style="--dot: #d9a45b" title="Amber"></button>
+				<button class="color-dot" data-color="#e06c75" style="--dot: #e06c75" title="Red"></button>
+			</div>
 			<button class="ghost-btn" id="note-new" type="button">+ New</button>
 			<button class="ghost-btn" id="note-delete" type="button">Delete</button>
 		</header>
@@ -88,7 +100,7 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 				<div class="note-head">
 					<input class="note-name" id="note-name" type="text" spellcheck="false" autocomplete="off" />
 				</div>
-				<textarea class="note-text" id="note-text" spellcheck="false"></textarea>
+				<div class="note-text" id="note-text" contenteditable="true" spellcheck="false"></div>
 			</div>
 		</div>
 	</section>

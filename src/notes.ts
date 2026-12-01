@@ -44,7 +44,7 @@ export function listNotes(folder: string): NoteInfo[] {
 	try {
 		return fs
 			.readdirSync(dir, { withFileTypes: true })
-			.filter((entry) => entry.isFile() && entry.name.endsWith('.md'))
+			.filter((entry) => entry.isFile() && /\.(md|html)$/i.test(entry.name))
 			.map((entry) => ({
 				name: entry.name,
 				modified: fs.statSync(path.join(dir, entry.name)).mtimeMs,
@@ -55,14 +55,15 @@ export function listNotes(folder: string): NoteInfo[] {
 	}
 }
 
-/** Only a flat .md filename inside the notes folder, never a path. */
+/** Only a flat note filename inside the notes folder, never a path. */
 function safeName(name: string): string | null {
 	const trimmed = name.trim();
 	if (!trimmed || trimmed.includes('/') || trimmed.includes('\\') || trimmed.includes('..')) {
 		return null;
 	}
-	const withExtension = trimmed.toLowerCase().endsWith('.md') ? trimmed : `${trimmed}.md`;
-	if (!withExtension.endsWith('.md') || withExtension.length <= 3) {
+
+	const withExtension = /\.(md|html)$/i.test(trimmed) ? trimmed : `${trimmed}.html`;
+	if (withExtension.length <= 5) {
 		return null;
 	}
 	return withExtension;
@@ -103,11 +104,11 @@ export function createNote(folder: string): NoteInfo | null {
 
 	const existing = new Set(listNotes(folder).map((note) => note.name));
 	let index = 1;
-	while (existing.has(`note-${index}.md`)) {
+	while (existing.has(`note-${index}.html`)) {
 		index += 1;
 	}
 
-	const name = `note-${index}.md`;
+	const name = `note-${index}.html`;
 	return writeNote(folder, name, '') ? { name, modified: Date.now() } : null;
 }
 

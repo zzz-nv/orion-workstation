@@ -898,20 +898,97 @@ button {
 .note-text {
 	flex: 1 1 auto;
 	min-height: 0;
-	width: 100%;
-	background: transparent;
-	border: 0;
-	outline: none;
-	resize: none;
-	padding: 0.9em 1.2em;
+	overflow-y: auto;
+	padding: 0.9em 1.4em;
 	line-height: 1.75;
 	font-family: inherit;
 	font-size: 1em;
-	color: #c3cad4;
+	color: var(--text);
+	outline: none;
 }
 
-.note-text::placeholder {
+.note-text:empty::before {
+	content: 'Start typing\u2026';
 	color: var(--faint);
+}
+
+.note-text h1 {
+	font-size: 1.5em;
+	font-weight: 700;
+	margin: 0.5em 0 0.3em;
+	line-height: 1.3;
+}
+
+.note-text h2 {
+	font-size: 1.25em;
+	font-weight: 600;
+	margin: 0.5em 0 0.25em;
+	line-height: 1.35;
+}
+
+.note-text h3 {
+	font-size: 1.1em;
+	font-weight: 600;
+	margin: 0.4em 0 0.2em;
+}
+
+.note-tools {
+	display: flex;
+	align-items: center;
+	gap: 0.35em;
+	flex: 0 0 auto;
+	margin-right: 0.4em;
+}
+
+.note-tools.is-disabled {
+	pointer-events: none;
+	opacity: 0.4;
+}
+
+.tool-sep {
+	width: 1px;
+	align-self: stretch;
+	margin: 0.15em 0.25em;
+	background: var(--line);
+}
+
+.tool-btn {
+	height: 1.9em;
+	padding: 0 0.55em;
+	background: none;
+	border: 1px solid var(--line);
+	border-radius: 5px;
+	color: var(--dim);
+	font-size: 0.78em;
+}
+
+.tool-btn:hover {
+	color: var(--text);
+	border-color: #2f3946;
+}
+
+.tool-btn.is-active {
+	color: var(--text);
+	background: var(--raised);
+	border-color: #3a4552;
+}
+
+.color-dot {
+	width: 1.05em;
+	height: 1.05em;
+	padding: 0;
+	border-radius: 50%;
+	border: 1px solid var(--line);
+	background: var(--dot);
+}
+
+.color-dot:hover {
+	border-color: var(--text);
+}
+
+.color-dot.is-active {
+	outline: 1px solid var(--text);
+	outline-offset: 1px;
 }
 
 .note-text p {
