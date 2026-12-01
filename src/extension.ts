@@ -180,7 +180,6 @@ function startServerById(id: string) {
 	crashedServers.delete(id);
 	stoppingServers.delete(id);
 	sendLog(config.name, 'starting', 'plain');
-	sendLog(config.name, config.command, 'plain', false, true);
 
 	const child = runCommand(folder, config.command, {
 		onLine: (line, stream) => sendLog(config.name, line, stream === 'err' ? 'stderr' : 'plain', true, true),
