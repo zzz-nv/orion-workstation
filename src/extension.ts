@@ -532,9 +532,11 @@ function handleMessage(message: unknown) {
 			try {
 				await revertCommit(root, sha);
 				sendLog('git', `reverted ${sha}`, 'ok');
+				await pushNow(root);
 			} catch (error) {
 				sendLog('git', describeError(error, 'revert failed'), 'error');
 			}
+			server?.send({ type: 'revert-done' });
 			await refreshGit();
 		});
 		return;

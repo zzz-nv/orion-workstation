@@ -112,6 +112,9 @@ function handleMessage(message) {
 			raw: message.raw === true,
 			detail: message.detail === true,
 		});
+	} else if (message.type === 'revert-done') {
+		reverting = false;
+		updatePushButton();
 	} else if (message.type === 'amend-done') {
 		amending = false;
 		updatePushButton();
@@ -1036,6 +1039,7 @@ let committing = false;
 let pushing = false;
 let commitPushing = false;
 let amending = false;
+let reverting = false;
 let aheadCount = 0;
 let hasUpstream = false;
 let pushAfterCommit = false;
@@ -1083,7 +1087,7 @@ pushToggle.addEventListener('click', () => {
 });
 
 function updatePushButton() {
-	pushButton.disabled = pushing || commitPushing || amending || (aheadCount === 0 && hasUpstream);
+	pushButton.disabled = pushing || commitPushing || amending || reverting || (aheadCount === 0 && hasUpstream);
 	pushButton.firstChild.textContent = pushing ? 'Pushing ' : 'Push ';
 }
 
@@ -1299,6 +1303,8 @@ async function revertCommitAction(commit) {
 		return;
 	}
 	closeHistory();
+	reverting = true;
+	updatePushButton();
 	send({ type: 'git-revert', sha: commit.hash });
 }
 
