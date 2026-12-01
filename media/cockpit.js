@@ -100,7 +100,13 @@ function handleMessage(message) {
 	if (message.type === 'git') {
 		renderGit(message.state);
 	} else if (message.type === 'log') {
-		appendLog(message);
+		addEntry({
+			source: message.source || 'cmd',
+			text: message.text,
+			tone: message.tone || 'plain',
+			raw: message.raw === true,
+			detail: message.detail === true,
+		});
 	} else if (message.type === 'commit-done') {
 		committing = false;
 		commitPushing = false;
@@ -640,38 +646,104 @@ pushButton.addEventListener('click', submitPush);
 /* ---------- output ---------- */
 
 const outBody = document.getElementById('out-body');
-const MAX_LINES = 500;
+const outFilters = document.getElementById('out-filters');
+const MAX_ENTRIES = 2000;
+const MAX_ROWS = 500;
 
-function appendLog(line) {
-	const continues = line.source === 'cmd' && lastLogSource === 'cmd';
-	lastLogSource = line.source;
+let entries = [];
+let sources = ['git', 'cmd'];
+let selectedSource = 'all';
+let lastRowSource = '';
+
+function matchesSelection(entry) {
+	if (selectedSource === 'all') {
+		return !entry.detail;
+	}
+	return entry.source === selectedSource;
+}
+
+function addEntry(entry) {
+	entries.push(entry);
+	if (entries.length > MAX_ENTRIES) {
+		entries.splice(0, entries.length - MAX_ENTRIES);
+	}
+
+	if (matchesSelection(entry)) {
+		appendRow(entry);
+	}
+}
+
+function appendRow(entry, scroll = true) {
+	const continues = entry.raw && entry.source === 'cmd' && lastRowSource === 'cmd';
+	lastRowSource = entry.source;
 
 	const row = document.createElement('div');
 	row.className = 'out-line' + (continues ? ' is-cont' : '');
 
 	const source = document.createElement('span');
-	source.className = 'src src-' + (line.source || 'cmd');
-	source.textContent = line.source || 'cmd';
+	source.className = 'src src-' + (entry.source || 'cmd');
+	source.textContent = entry.source || 'cmd';
 
 	const text = document.createElement('span');
 	text.className =
-		'msg' + (line.tone === 'error' ? ' is-error' : '') + (line.tone === 'stderr' ? ' is-stderr' : '');
-	text.textContent = line.text;
+		'msg' + (entry.tone === 'error' ? ' is-error' : '') + (entry.tone === 'stderr' ? ' is-stderr' : '');
+	text.textContent = entry.text;
 
 	row.append(source, text);
 	outBody.append(row);
 
-	while (outBody.children.length > MAX_LINES) {
+	while (outBody.children.length > MAX_ROWS) {
 		outBody.firstElementChild.remove();
 	}
+
+	if (scroll) {
+		outBody.scrollTop = outBody.scrollHeight;
+	}
+}
+
+function renderOutput() {
+	outBody.replaceChildren();
+	lastRowSource = '';
+
+	for (const entry of entries.filter(matchesSelection).slice(-MAX_ROWS)) {
+		appendRow(entry, false);
+	}
+
 	outBody.scrollTop = outBody.scrollHeight;
 }
 
-let lastLogSource = '';
+function renderFilters() {
+	const chips = ['all', ...sources];
+
+	outFilters.replaceChildren(
+		...chips.map((name) => {
+			const chip = document.createElement('button');
+			chip.type = 'button';
+			chip.className = 'chip' + (selectedSource === name ? ' is-on' : '');
+			chip.textContent = name === 'all' ? 'All' : name;
+			chip.addEventListener('click', () => {
+				selectedSource = name;
+				renderFilters();
+				renderOutput();
+			});
+			return chip;
+		})
+	);
+}
+
+function resetOutput() {
+	entries = [];
+	sources = ['git', 'cmd'];
+	selectedSource = 'all';
+	lastRowSource = '';
+	outBody.replaceChildren();
+	renderFilters();
+}
+
+renderFilters();
 
 document.getElementById('clear-output').addEventListener('click', () => {
-	outBody.replaceChildren();
-	lastLogSource = '';
+	resetOutput();
 });
 
 document.getElementById('reset-output').addEventListener('click', async () => {
@@ -680,8 +752,7 @@ document.getElementById('reset-output').addEventListener('click', async () => {
 		return;
 	}
 
-	outBody.replaceChildren();
-	lastLogSource = '';
+	resetOutput();
 
 	if (!running) {
 		cmdEcho.textContent = '\u203a';

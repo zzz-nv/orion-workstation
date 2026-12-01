@@ -126,12 +126,7 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 	<section class="zone zone-output">
 		<header class="zone-head">
 			<span class="zone-title">Output</span>
-			<div class="filters">
-				<button class="chip is-on" type="button">All</button>
-				<button class="chip" type="button">dev</button>
-				<button class="chip" type="button">git</button>
-				<button class="chip" type="button">cmd</button>
-			</div>
+			<div class="filters" id="out-filters"></div>
 			<span class="head-spacer"></span>
 			<button class="ghost-btn" id="clear-output" type="button">Clear</button>
 			<button class="ghost-btn" id="reset-output" type="button">Reset terminal</button>

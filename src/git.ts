@@ -205,6 +205,30 @@ export async function unstageAll(root: string): Promise<void> {
 	}
 }
 
+export async function commitFileList(root: string): Promise<string[]> {
+	const { stdout } = await exec('git', ['show', '--name-status', '--format=', '--find-renames', 'HEAD'], {
+		cwd: root,
+		windowsHide: true,
+	});
+
+	return stdout
+		.split(/\r?\n/)
+		.map((line) => line.replace(/\t/g, '  ').trimEnd())
+		.filter((line) => line.length > 0);
+}
+
+export async function recentCommits(root: string, count: number): Promise<string[]> {
+	const { stdout } = await exec('git', ['log', `-n${Math.max(1, count)}`, '--pretty=%h %s'], {
+		cwd: root,
+		windowsHide: true,
+	});
+
+	return stdout
+		.split(/\r?\n/)
+		.map((line) => line.trim())
+		.filter((line) => line.length > 0);
+}
+
 export async function commitChanges(root: string, message: string): Promise<void> {
 	await runGit(root, ['commit', '-m', message]);
 }

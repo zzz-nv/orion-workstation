@@ -774,9 +774,9 @@ button {
 	margin-top: 0.05em;
 }
 
-.src-dev { color: var(--green); background: rgba(111, 191, 115, 0.1); }
-.src-git { color: var(--accent); background: rgba(122, 162, 247, 0.1); }
-.src-cmd { color: var(--amber); background: rgba(217, 164, 91, 0.1); }
+.src-dev { color: var(--amber); background: rgba(217, 164, 91, 0.1); }
+.src-git { color: var(--green); background: rgba(111, 191, 115, 0.1); }
+.src-cmd { color: var(--accent); background: rgba(122, 162, 247, 0.1); }
 .src-notes { color: #b48ead; background: rgba(180, 142, 173, 0.1); }
 
 .msg {

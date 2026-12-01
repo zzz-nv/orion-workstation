@@ -2,7 +2,7 @@ import { spawn } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { buildGitState, checkoutBranch, commitChanges, commitCount, emptyGitState, getGitApi, GitRepository, listBranches, pushChanges, shortHead, stageAll, stageFile, unstageAll, unstageFile } from './git';
+import { buildGitState, checkoutBranch, commitChanges, commitCount, commitFileList, emptyGitState, getGitApi, GitRepository, listBranches, pushChanges, recentCommits, shortHead, stageAll, stageFile, unstageAll, unstageFile } from './git';
 import { OrionServer, startServer } from './server';
 import { createNote, deleteNote, ensureExcluded, listNotes, readNote, renameNote, writeNote } from './notes';
 import { SettingsStore } from './settings';
@@ -190,7 +190,7 @@ function handleMessage(message: unknown) {
 
 		server?.send({ type: 'run-start', command });
 		activeRun = runCommand(folder, command, {
-			onLine: (line, stream) => sendLog('cmd', line, stream === 'err' ? 'stderr' : 'plain'),
+			onLine: (line, stream) => sendLog('cmd', line, stream === 'err' ? 'stderr' : 'plain', true),
 			onExit: (code) => {
 				activeRun = undefined;
 				server?.send({ type: 'run-end', code });
@@ -339,6 +339,15 @@ function handleMessage(message: unknown) {
 				await commitChanges(root, commitMessage);
 				const sha = await shortHead(root);
 				sendLog('git', 'committed ' + sha, 'ok');
+
+				const files = await commitFileList(root).catch(() => [] as string[]);
+				for (const line of files.slice(0, 20)) {
+					sendLog('git', line, 'plain', false, true);
+				}
+				if (files.length > 20) {
+					sendLog('git', `\u2026 ${files.length - 20} more files`, 'plain', false, true);
+				}
+
 				committed = true;
 			} catch (error) {
 				sendLog('git', describeError(error, 'commit failed'), 'error');
@@ -432,6 +441,17 @@ async function pushNow(root: string): Promise<void> {
 
 		const label = count === 1 ? '1 commit' : `${count} commits`;
 		sendLog('git', count > 0 ? `pushed ${label}` : 'pushed', 'ok');
+
+		if (count > 0) {
+			const commits = await recentCommits(root, Math.min(count, 10)).catch(() => [] as string[]);
+			for (const commit of commits) {
+				sendLog('git', commit, 'plain', false, true);
+			}
+			if (count > 10) {
+				sendLog('git', `\u2026 and ${count - 10} more`, 'plain', false, true);
+			}
+		}
+
 		server?.send({ type: 'push-done', ok: true });
 	} catch (error) {
 		sendLog('git', describeError(error, 'push failed'), 'error');
@@ -439,8 +459,8 @@ async function pushNow(root: string): Promise<void> {
 	}
 }
 
-function sendLog(source: string, text: string, tone: 'ok' | 'error' | 'plain' | 'stderr' = 'plain') {
-	server?.send({ type: 'log', source, text, tone });
+function sendLog(source: string, text: string, tone: 'ok' | 'error' | 'plain' | 'stderr' = 'plain', raw = false, detail = false) {
+	server?.send({ type: 'log', source, text, tone, raw, detail });
 }
 
 function describeError(error: unknown, fallback: string): string {
