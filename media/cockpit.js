@@ -136,7 +136,8 @@ function handleMessage(message) {
 	} else if (message.type === 'run-refused') {
 		setRunStatus('refused', 'err');
 	} else if (message.type === 'git-log') {
-		renderHistory(message.commits);
+		historyCommits = message.commits;
+		renderHistory();
 	} else if (message.type === 'presets') {
 		commandPresets = message.list || [];
 	} else if (message.type === 'servers') {
@@ -1224,7 +1225,10 @@ const historyBtn = document.getElementById('history-btn');
 const historyOverlay = document.getElementById('history-overlay');
 const historyClose = document.getElementById('history-close');
 const historyList = document.getElementById('history-list');
+const historySearch = document.getElementById('history-search');
 const commitMenu = document.getElementById('commit-menu');
+
+let historyCommits = [];
 
 function closeHistory() {
 	historyOverlay.hidden = true;
@@ -1254,9 +1258,17 @@ function openCommitMenu(x, y) {
 	commitMenu.style.top = Math.min(y, window.innerHeight - rect.height - 8) + 'px';
 }
 
-function renderHistory(commits) {
+function renderHistory() {
+	const query = historySearch.value.trim().toLowerCase();
+	const visible = query
+		? historyCommits.filter(
+				(commit) =>
+					commit.hash.toLowerCase().includes(query) || commit.subject.toLowerCase().includes(query)
+			)
+		: historyCommits;
+
 	historyList.replaceChildren(
-		...commits.map((commit) => {
+		...visible.map((commit) => {
 			const row = document.createElement('div');
 			row.className = 'commit-row';
 
@@ -1289,6 +1301,8 @@ historySearch.addEventListener('input', renderHistory);
 
 historyBtn.addEventListener('click', () => {
 	historyOverlay.hidden = false;
+	historySearch.value = '';
+	historySearch.focus();
 	send({ type: 'git-log' });
 });
 

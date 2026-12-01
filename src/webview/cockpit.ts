@@ -182,6 +182,7 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 	<div class="history">
 		<header class="history-head">
 			<span class="zone-title">History</span>
+			<input class="history-search" id="history-search" type="text" placeholder="search hash or message" spellcheck="false" autocomplete="off" />
 			<span class="head-spacer"></span>
 			<button class="ghost-btn" id="history-close" type="button">Close</button>
 		</header>

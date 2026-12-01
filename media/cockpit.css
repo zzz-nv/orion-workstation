@@ -634,6 +634,7 @@ button {
 	flex-direction: column;
 	width: 44em;
 	max-width: calc(100vw - 4em);
+	height: 34em;
 	max-height: 72vh;
 	background: var(--panel);
 	border: 1px solid var(--line);
@@ -650,6 +651,22 @@ button {
 	border-bottom: 1px solid var(--line);
 }
 
+.history-search {
+	flex: 1 1 auto;
+	min-width: 0;
+	height: 2em;
+	background: transparent;
+	border: 0;
+	outline: none;
+	color: var(--text);
+	font-family: var(--mono);
+	font-size: 0.85em;
+}
+
+.history-search::placeholder {
+	color: var(--faint);
+}
+
 .history-list {
 	overflow-y: auto;
 	padding: 0.3em 0;
@@ -662,6 +679,8 @@ button {
 	align-items: baseline;
 	padding: 0.45em 1.1em;
 	font-size: 0.9em;
+	cursor: pointer;
+	user-select: none;
 }
 
 .commit-row:hover {

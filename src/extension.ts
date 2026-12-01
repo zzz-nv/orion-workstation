@@ -513,7 +513,7 @@ function handleMessage(message: unknown) {
 		if (!repo) {
 			return;
 		}
-		readLog(repo.rootUri.fsPath, 50)
+		readLog(repo.rootUri.fsPath, 100)
 			.then((commits) => server?.send({ type: 'git-log', commits }))
 			.catch((error) => {
 				sendLog('git', describeError(error, 'could not read history'), 'error');
