@@ -482,8 +482,10 @@ const serverCommandInput = document.getElementById('server-command');
 const serverSave = document.getElementById('server-save');
 const serverCancel = document.getElementById('server-cancel');
 const serverDelete = document.getElementById('server-delete');
+const serverError = document.getElementById('server-error');
 
 let editingServerId = '';
+let serverEntries = [];
 
 function actionButton(glyph, title, disabled, onClick) {
 	const button = document.createElement('button');
@@ -545,6 +547,7 @@ function buildServerRow(entry) {
 }
 
 function renderServers(list) {
+	serverEntries = list;
 	const names = list.map((entry) => entry.name).reverse();
 	sources = ['git', 'cmd', ...names];
 
@@ -564,6 +567,7 @@ function openServerDialog(entry) {
 	serverDialogTitle.textContent = entry ? 'Edit server' : 'New server';
 	serverNameInput.value = entry ? entry.name : '';
 	serverCommandInput.value = entry ? entry.command : '';
+	serverError.textContent = '';
 	serverDelete.hidden = !entry;
 	serverDialog.hidden = false;
 	serverNameInput.focus();
@@ -582,9 +586,23 @@ function saveServerDialog() {
 		return;
 	}
 
+	const duplicate = serverEntries.some(
+		(entry) => entry.id !== editingServerId && entry.name.toLowerCase() === name.toLowerCase()
+	);
+
+	if (duplicate) {
+		serverError.textContent = 'name already used';
+		return;
+	}
+
+	serverError.textContent = '';
 	send({ type: 'server-save', id: editingServerId || undefined, name, command });
 	closeServerDialog();
 }
+
+serverNameInput.addEventListener('input', () => {
+	serverError.textContent = '';
+});
 
 serverAdd.addEventListener('click', () => openServerDialog());
 serverCancel.addEventListener('click', closeServerDialog);

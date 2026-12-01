@@ -653,6 +653,13 @@ button {
 	border-color: #3a4552;
 }
 
+.field-error {
+	font-size: 0.8em;
+	color: var(--red);
+	margin-top: 0.25em;
+	min-height: 1em;
+}
+
 .modal-btn.is-primary {
 	background: var(--accent);
 	border-color: transparent;

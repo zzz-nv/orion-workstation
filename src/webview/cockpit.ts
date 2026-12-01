@@ -138,6 +138,7 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 		<label class="field">
 			<span>Name</span>
 			<input id="server-name" type="text" spellcheck="false" autocomplete="off" />
+			<div class="field-error" id="server-error"></div>
 		</label>
 		<label class="field">
 			<span>Command</span>

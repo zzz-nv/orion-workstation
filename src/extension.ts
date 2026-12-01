@@ -244,6 +244,11 @@ function handleMessage(message: unknown) {
 		const id = typeof payload.id === 'string' ? payload.id : '';
 		const existing = servers.find((entry) => entry.id === id);
 
+		if (servers.some((entry) => entry.id !== id && entry.name.toLowerCase() === name.toLowerCase())) {
+			sendLog('servers', `server name already used: ${name}`, 'error');
+			return;
+		}
+
 		if (!existing && servers.length >= 5) {
 			sendLog('servers', 'server limit is 5', 'error');
 			return;
