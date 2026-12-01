@@ -2,7 +2,7 @@ import { spawn } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { amendMessage, buildGitState, checkoutBranch, commitChanges, commitCount, commitFileList, emptyGitState, getGitApi, GitRepository, listBranches, pushChanges, readLog, recentCommits, resetTo, revertCommit, shortHead, stageAll, stageFile, unstageAll, unstageFile } from './git';
+import { amendMessage, buildGitState, checkoutBranch, commitChanges, commitCount, commitFileList, emptyGitState, forcePushChanges, getGitApi, GitRepository, listBranches, pushChanges, readLog, recentCommits, resetTo, revertCommit, shortHead, stageAll, stageFile, unstageAll, unstageFile } from './git';
 import { OrionServer, startServer } from './server';
 import { reapOrphans, writeProcesses } from './reap';
 import { loadServers, saveServers, ServerConfig } from './servers';
@@ -570,6 +570,11 @@ function handleMessage(message: unknown) {
 			return;
 		}
 
+		const head = repo.state.HEAD;
+		const branch = head?.name ?? '';
+		const published =
+			Boolean(head?.upstream?.name) && (head?.ahead ?? 0) === 0 && (head?.behind ?? 0) === 0;
+
 		queueGit(async () => {
 			try {
 				await amendMessage(root, message);
@@ -579,6 +584,15 @@ function handleMessage(message: unknown) {
 				sendLog('git', describeError(error, 'amend failed'), 'error');
 				await refreshGit();
 				return;
+			}
+
+			if (published && branch) {
+				try {
+					await forcePushChanges(root);
+					sendLog('git', 'force pushed', 'ok');
+				} catch (error) {
+					sendLog('git', describeError(error, 'force push failed'), 'error');
+				}
 			}
 
 			await refreshGit();

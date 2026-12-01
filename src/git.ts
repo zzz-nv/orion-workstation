@@ -266,6 +266,10 @@ export async function amendMessage(root: string, message: string): Promise<void>
 	await runGit(root, ['commit', '--amend', '-m', message]);
 }
 
+export async function forcePushChanges(root: string): Promise<void> {
+	await runGit(root, ['push', '--force-with-lease']);
+}
+
 export async function pushChanges(root: string, branch: string, setUpstream: boolean): Promise<void> {
 	await runGit(root, setUpstream ? ['push', '-u', 'origin', branch] : ['push']);
 }
