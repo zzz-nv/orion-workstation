@@ -130,6 +130,8 @@ function handleMessage(message) {
 		endRunUi(message.code);
 	} else if (message.type === 'run-refused') {
 		setRunStatus('refused', 'err');
+	} else if (message.type === 'presets') {
+		commandPresets = message.list || [];
 	} else if (message.type === 'servers') {
 		renderServers(message.list);
 	} else if (message.type === 'theme') {
@@ -478,17 +480,108 @@ const serverAdd = document.getElementById('server-add');
 const serverDialog = document.getElementById('server-dialog');
 const serverDialogTitle = document.getElementById('server-dialog-title');
 const serverNameInput = document.getElementById('server-name');
-const serverCommandInput = document.getElementById('server-command');
 const serverSave = document.getElementById('server-save');
 const serverCancel = document.getElementById('server-cancel');
 const serverDelete = document.getElementById('server-delete');
 const serverError = document.getElementById('server-error');
 const serverCommandError = document.getElementById('server-command-error');
+const commandBtn = document.getElementById('server-command-btn');
+const commandValue = document.getElementById('server-command-value');
+const commandPop = document.getElementById('server-command-pop');
+const commandList = document.getElementById('server-command-list');
+const customInput = document.getElementById('server-custom');
 
 const RESERVED_NAMES = ['git', 'cmd', 'all'];
 
 let editingServerId = '';
 let serverEntries = [];
+let commandPresets = [];
+let selectedCommand = '';
+let customMode = false;
+
+function setCommandLabel() {
+	const value = customMode ? 'Custom' : selectedCommand;
+	commandValue.textContent = value || 'Choose a command\u2026';
+	commandValue.classList.toggle('is-empty', !selectedCommand && !customMode);
+}
+
+function renderCommandRows() {
+	const nodes = [];
+	let lastGroup = '';
+
+	for (const preset of commandPresets) {
+		if (preset.group !== lastGroup) {
+			lastGroup = preset.group;
+			const head = document.createElement('div');
+			head.className = 'command-group';
+			head.textContent = preset.group;
+			nodes.push(head);
+		}
+
+		const row = document.createElement('button');
+		row.type = 'button';
+		row.className = 'command-row' + (!customMode && preset.command === selectedCommand ? ' is-active' : '');
+		row.textContent = preset.command;
+
+		row.addEventListener('click', () => {
+			customMode = false;
+			selectedCommand = preset.command;
+			customInput.hidden = true;
+			commandPop.hidden = true;
+			serverCommandError.textContent = '';
+			setCommandLabel();
+		});
+
+		nodes.push(row);
+	}
+
+	const divider = document.createElement('div');
+	divider.className = 'command-divider';
+
+	const custom = document.createElement('button');
+	custom.type = 'button';
+	custom.className = 'command-row command-custom' + (customMode ? ' is-active' : '');
+	custom.textContent = 'Custom';
+	custom.addEventListener('click', () => {
+		customMode = true;
+		selectedCommand = '';
+		customInput.hidden = false;
+		commandPop.hidden = true;
+		customInput.focus();
+		setCommandLabel();
+	});
+
+	nodes.push(divider, custom);
+	commandList.replaceChildren(...nodes);
+}
+
+function openCommandPop() {
+	renderCommandRows();
+	commandPop.hidden = false;
+}
+
+function closeCommandPop() {
+	commandPop.hidden = true;
+}
+
+commandBtn.addEventListener('click', (event) => {
+	event.stopPropagation();
+	if (commandPop.hidden) {
+		openCommandPop();
+	} else {
+		closeCommandPop();
+	}
+});
+
+commandPop.addEventListener('click', (event) => event.stopPropagation());
+
+document.addEventListener('click', () => {
+	if (!commandPop.hidden) {
+		closeCommandPop();
+	}
+});
+
+customInput.addEventListener('input', setCommandLabel);
 
 function actionButton(glyph, title, disabled, onClick) {
 	const button = document.createElement('button');
@@ -568,11 +661,18 @@ function renderServers(list) {
 function openServerDialog(entry) {
 	editingServerId = entry ? entry.id : '';
 	serverDialogTitle.textContent = entry ? 'Edit server' : 'New server';
-	serverNameInput.value = entry ? entry.name : '';
-	serverCommandInput.value = entry ? entry.command : '';
+	serverNameInput.value = entry ? entry.name : (commandPresets[0]?.label ?? '');
 	serverError.textContent = '';
 	serverCommandError.textContent = '';
 	serverDelete.hidden = !entry;
+
+	customMode = entry ? !commandPresets.some((preset) => preset.command === entry.command) : false;
+	selectedCommand = customMode ? '' : (entry ? entry.command : (commandPresets[0]?.command ?? ''));
+	customInput.value = customMode ? entry.command : '';
+	customInput.hidden = !customMode;
+	setCommandLabel();
+
+	closeCommandPop();
 	serverDialog.hidden = false;
 	serverNameInput.focus();
 }
@@ -580,11 +680,12 @@ function openServerDialog(entry) {
 function closeServerDialog() {
 	serverDialog.hidden = true;
 	editingServerId = '';
+	closeCommandPop();
 }
 
 function saveServerDialog() {
 	const name = serverNameInput.value.trim();
-	const command = serverCommandInput.value.trim();
+	const command = customMode ? customInput.value.trim() : selectedCommand.trim();
 
 	serverError.textContent = '';
 	serverCommandError.textContent = '';
@@ -603,7 +704,6 @@ function saveServerDialog() {
 
 	if (!command) {
 		serverCommandError.textContent = 'command is required';
-		serverCommandInput.focus();
 		return;
 	}
 
@@ -624,7 +724,7 @@ serverNameInput.addEventListener('input', () => {
 	serverError.textContent = '';
 });
 
-serverCommandInput.addEventListener('input', () => {
+customInput.addEventListener('input', () => {
 	serverCommandError.textContent = '';
 });
 
@@ -637,7 +737,7 @@ serverDialog.addEventListener('click', (event) => {
 	}
 });
 
-for (const input of [serverNameInput, serverCommandInput]) {
+for (const input of [serverNameInput, customInput]) {
 	input.addEventListener('keydown', (event) => {
 		if (event.key === 'Enter') {
 			saveServerDialog();
@@ -931,9 +1031,9 @@ function renderFilters() {
 
 function resetOutput() {
 	entries = [];
-	sources = ['git', 'cmd'];
 	selectedSource = 'all';
 	lastRowSource = '';
+	sources = ['git', 'cmd'];
 	outBody.replaceChildren();
 	renderFilters();
 }

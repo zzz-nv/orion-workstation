@@ -140,11 +140,18 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 			<input id="server-name" type="text" spellcheck="false" autocomplete="off" />
 			<div class="field-error" id="server-error"></div>
 		</label>
-		<label class="field">
+		<div class="field">
 			<span>Command</span>
-			<input id="server-command" type="text" spellcheck="false" autocomplete="off" />
+			<button class="command-btn" id="server-command-btn" type="button">
+				<span class="command-value is-empty" id="server-command-value">Choose a command&hellip;</span>
+				<span class="command-caret">&#9662;</span>
+			</button>
+			<div class="command-pop" id="server-command-pop" hidden>
+				<div id="server-command-list"></div>
+			</div>
+			<input class="server-custom" id="server-custom" type="text" placeholder="custom command" spellcheck="false" autocomplete="off" hidden />
 			<div class="field-error" id="server-command-error"></div>
-		</label>
+		</div>
 		<div class="modal-actions">
 			<button class="modal-btn is-danger" id="server-delete" type="button">Delete</button>
 			<span class="head-spacer"></span>

@@ -169,6 +169,48 @@ function pushServers() {
 	});
 }
 
+interface CommandPreset {
+	group: string;
+	label: string;
+	command: string;
+}
+
+function pushPresets() {
+	const folder = folderPath();
+	const list: CommandPreset[] = [];
+
+	if (folder) {
+		try {
+			const pkg = JSON.parse(fs.readFileSync(path.join(folder, 'package.json'), 'utf8')) as {
+				scripts?: Record<string, string>;
+			};
+			for (const name of Object.keys(pkg.scripts ?? {})) {
+				if (/^(dev|start|preview|serve)/i.test(name)) {
+					list.push({ group: 'Project', label: name, command: `npm run ${name}` });
+				}
+			}
+		} catch {
+			// no package.json, or unreadable
+		}
+	}
+
+	const common: Array<{ group: string; label: string; command: string }> = [
+		{ group: 'npm', label: 'dev', command: 'npm run dev' },
+		{ group: 'npm', label: 'start', command: 'npm start' },
+		{ group: 'npx', label: 'vite', command: 'npx vite' },
+		{ group: 'npx', label: 'next', command: 'npx next dev' },
+		{ group: 'node', label: 'node', command: 'node server.js' },
+	];
+
+	for (const entry of common) {
+		if (!list.some((preset) => preset.command === entry.command)) {
+			list.push(entry);
+		}
+	}
+
+	server?.send({ type: 'presets', list });
+}
+
 function startServerById(id: string) {
 	const config = servers.find((entry) => entry.id === id);
 	const folder = folderPath();
@@ -226,6 +268,7 @@ function handleMessage(message: unknown) {
 		pushGit();
 		pushNotes();
 		pushServers();
+		pushPresets();
 		return;
 	}
 
@@ -639,7 +682,10 @@ export function activate(context: vscode.ExtensionContext) {
 	context.subscriptions.push(
 		openCockpit,
 		vscode.window.onDidChangeActiveColorTheme(() => pushTheme()),
-		vscode.workspace.onDidChangeWorkspaceFolders(() => pushCwd()),
+		vscode.workspace.onDidChangeWorkspaceFolders(() => {
+			pushCwd();
+			pushPresets();
+		}),
 		vscode.workspace.onDidChangeConfiguration((event) => {
 			if (event.affectsConfiguration('workbench.colorTheme')) {
 				pushTheme();
