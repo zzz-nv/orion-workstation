@@ -532,7 +532,9 @@ function handleMessage(message: unknown) {
 			try {
 				await revertCommit(root, sha);
 				sendLog('git', `reverted ${sha}`, 'ok');
-				await pushNow(root);
+				if (payload.remote === true) {
+					await pushNow(root);
+				}
 			} catch (error) {
 				sendLog('git', describeError(error, 'revert failed'), 'error');
 			}
@@ -554,6 +556,11 @@ function handleMessage(message: unknown) {
 			try {
 				await resetTo(root, sha, mode);
 				sendLog('git', `reset to ${sha} (${mode})`, 'ok');
+
+				if (payload.remote === true) {
+					await forcePushChanges(root);
+					sendLog('git', 'force pushed', 'ok');
+				}
 			} catch (error) {
 				sendLog('git', describeError(error, 'reset failed'), 'error');
 			}
@@ -572,10 +579,7 @@ function handleMessage(message: unknown) {
 			return;
 		}
 
-		const head = repo.state.HEAD;
-		const branch = head?.name ?? '';
-		const published =
-			Boolean(head?.upstream?.name) && (head?.ahead ?? 0) === 0 && (head?.behind ?? 0) === 0;
+		const remote = payload.remote === true;
 
 		queueGit(async () => {
 			try {
@@ -588,7 +592,7 @@ function handleMessage(message: unknown) {
 				return;
 			}
 
-			if (published && branch) {
+			if (remote) {
 				try {
 					await forcePushChanges(root);
 					sendLog('git', 'force pushed', 'ok');

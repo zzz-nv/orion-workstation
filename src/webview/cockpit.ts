@@ -144,6 +144,7 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 		<div class="modal-text" id="modal-text"></div>
 		<div class="modal-actions">
 			<button class="modal-btn" id="modal-cancel" type="button">Cancel</button>
+			<button class="modal-btn is-danger" id="modal-extra" type="button" hidden></button>
 			<button class="modal-btn is-danger" id="modal-ok" type="button">Ok</button>
 		</div>
 	</div>
@@ -202,6 +203,7 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 		<div class="modal-actions">
 			<span class="head-spacer"></span>
 			<button class="modal-btn" id="prompt-cancel" type="button">Cancel</button>
+			<button class="modal-btn is-primary" id="prompt-extra" type="button" hidden></button>
 			<button class="modal-btn is-primary" id="prompt-save" type="button">Save</button>
 		</div>
 	</div>

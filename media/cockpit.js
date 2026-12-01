@@ -488,11 +488,14 @@ const modal = document.getElementById('modal');
 const modalText = document.getElementById('modal-text');
 const modalOk = document.getElementById('modal-ok');
 const modalCancel = document.getElementById('modal-cancel');
+const modalExtra = document.getElementById('modal-extra');
 let modalResolve = null;
 
-function confirmAction(text, okLabel) {
+function confirmAction(text, okLabel, extraLabel) {
 	modalText.textContent = text;
 	modalOk.textContent = okLabel;
+	modalExtra.hidden = !extraLabel;
+	modalExtra.textContent = extraLabel || '';
 	modal.hidden = false;
 	return new Promise((resolve) => {
 		modalResolve = resolve;
@@ -508,11 +511,12 @@ function closeModal(result) {
 	}
 }
 
-modalOk.addEventListener('click', () => closeModal(true));
-modalCancel.addEventListener('click', () => closeModal(false));
+modalOk.addEventListener('click', () => closeModal('ok'));
+modalExtra.addEventListener('click', () => closeModal('extra'));
+modalCancel.addEventListener('click', () => closeModal(null));
 modal.addEventListener('click', (event) => {
 	if (event.target === modal) {
-		closeModal(false);
+		closeModal(null);
 	}
 });
 document.addEventListener('keydown', (event) => {
@@ -520,9 +524,9 @@ document.addEventListener('keydown', (event) => {
 		return;
 	}
 	if (event.key === 'Escape') {
-		closeModal(false);
+		closeModal(null);
 	} else if (event.key === 'Enter') {
-		closeModal(true);
+		closeModal('ok');
 	}
 });
 
@@ -1239,6 +1243,7 @@ const promptModal = document.getElementById('prompt-modal');
 const promptTitle = document.getElementById('prompt-title');
 const promptInput = document.getElementById('prompt-input');
 const promptSave = document.getElementById('prompt-save');
+const promptExtra = document.getElementById('prompt-extra');
 const promptCancel = document.getElementById('prompt-cancel');
 
 let historyCommits = [];
@@ -1249,10 +1254,12 @@ function closeHistory() {
 	commitMenu.hidden = true;
 }
 
-function promptAction(title, initial, okLabel) {
+function promptAction(title, initial, okLabel, extraLabel) {
 	promptTitle.textContent = title;
 	promptInput.value = initial;
 	promptSave.textContent = okLabel;
+	promptExtra.hidden = !extraLabel;
+	promptExtra.textContent = extraLabel || '';
 	promptModal.hidden = false;
 	promptInput.focus();
 	promptInput.select();
@@ -1271,7 +1278,8 @@ function closePrompt(value) {
 	}
 }
 
-promptSave.addEventListener('click', () => closePrompt(promptInput.value));
+promptSave.addEventListener('click', () => closePrompt({ text: promptInput.value, remote: false }));
+promptExtra.addEventListener('click', () => closePrompt({ text: promptInput.value, remote: true }));
 promptCancel.addEventListener('click', () => closePrompt(null));
 promptModal.addEventListener('click', (event) => {
 	if (event.target === promptModal) {
@@ -1280,49 +1288,62 @@ promptModal.addEventListener('click', (event) => {
 });
 promptInput.addEventListener('keydown', (event) => {
 	if (event.key === 'Enter') {
-		closePrompt(promptInput.value);
+		closePrompt({ text: promptInput.value, remote: false });
 	} else if (event.key === 'Escape') {
 		closePrompt(null);
 	}
 });
 
 async function renameCommit(commit) {
-	const message = await promptAction('Rename commit', commit.subject, 'Save');
-	if (message === null || !message.trim()) {
+	const result = await promptAction(
+		'Rename commit',
+		commit.subject,
+		'Save',
+		hasUpstream ? 'Save & push' : undefined
+	);
+
+	if (!result || !result.text.trim()) {
 		return;
 	}
+
 	closeHistory();
 	amending = true;
 	updatePushButton();
-	send({ type: 'git-amend', message: message.trim() });
+	send({ type: 'git-amend', message: result.text.trim(), remote: result.remote });
 }
 
 async function revertCommitAction(commit) {
-	const ok = await confirmAction(`Revert ${commit.hash}? This creates a new commit.`, 'Revert');
-	if (!ok) {
+	const choice = await confirmAction(
+		`Revert ${commit.hash}? This creates a new commit.`,
+		'Revert',
+		hasUpstream ? 'Revert & push' : undefined
+	);
+
+	if (!choice) {
 		return;
 	}
+
 	closeHistory();
 	reverting = true;
 	updatePushButton();
-	send({ type: 'git-revert', sha: commit.hash });
+	send({ type: 'git-revert', sha: commit.hash, remote: choice === 'extra' });
 }
 
 async function resetAction(commit, mode) {
-	const ok =
+	const text =
 		mode === 'hard'
-			? await confirmAction(`Discard everything after ${commit.hash}? This cannot be undone.`, 'Discard')
-			: await confirmAction(
-					`Move the branch to ${commit.hash}? Later commits disappear, their changes stay staged.`,
-					'Reset'
-				);
+			? `Discard everything after ${commit.hash}? This cannot be undone.`
+			: `Move the branch to ${commit.hash}? Later commits disappear, their changes stay staged.`;
+	const okLabel = mode === 'hard' ? 'Discard' : 'Reset';
+	const extraLabel = hasUpstream ? `${okLabel} & push` : undefined;
 
-	if (!ok) {
+	const choice = await confirmAction(text, okLabel, extraLabel);
+	if (!choice) {
 		return;
 	}
 
 	closeHistory();
-	send({ type: 'git-reset', sha: commit.hash, mode });
+	send({ type: 'git-reset', sha: commit.hash, mode, remote: choice === 'extra' });
 }
 
 function menuItem(label, enabled, onClick) {
