@@ -4,6 +4,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { buildGitState, checkoutBranch, commitChanges, commitCount, commitFileList, emptyGitState, getGitApi, GitRepository, listBranches, pushChanges, recentCommits, shortHead, stageAll, stageFile, unstageAll, unstageFile } from './git';
 import { OrionServer, startServer } from './server';
+import { reapOrphans, writeProcesses } from './reap';
 import { loadServers, saveServers, ServerConfig } from './servers';
 import { createNote, deleteNote, ensureExcluded, listNotes, readNote, renameNote, writeNote } from './notes';
 import { SettingsStore } from './settings';
@@ -224,6 +225,23 @@ function pushPresets() {
 	server?.send({ type: 'presets', list });
 }
 
+function persistPids() {
+	const folder = folderPath();
+	if (!folder) {
+		return;
+	}
+
+	const records = [];
+	for (const [id, child] of runningServers) {
+		const config = servers.find((entry) => entry.id === id);
+		if (config && child.pid) {
+			records.push({ id, pid: child.pid, command: config.command });
+		}
+	}
+
+	writeProcesses(folder, records);
+}
+
 function startServerById(id: string) {
 	const config = servers.find((entry) => entry.id === id);
 	const folder = folderPath();
@@ -243,6 +261,8 @@ function startServerById(id: string) {
 			const wasStopping = stoppingServers.delete(id);
 			const ok = code === 0 || code === null || wasStopping;
 
+			persistPids();
+
 			if (!ok) {
 				crashedServers.add(id);
 			}
@@ -253,6 +273,7 @@ function startServerById(id: string) {
 	});
 
 	runningServers.set(id, child);
+	persistPids();
 	pushServers();
 }
 
@@ -671,6 +692,7 @@ export function activate(context: vscode.ExtensionContext) {
 	if (workspaceFolder) {
 		ensureExcluded(workspaceFolder);
 		servers = loadServers(workspaceFolder);
+		void reapOrphans(workspaceFolder);
 	}
 
 	const openCockpit = vscode.commands.registerCommand('orion.openCockpit', async () => {

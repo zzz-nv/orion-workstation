@@ -6,6 +6,7 @@ export interface RunCallbacks {
 }
 
 export interface RunningCommand {
+	readonly pid: number | undefined;
 	cancel(): void;
 }
 
@@ -63,6 +64,7 @@ export function runCommand(cwd: string, command: string, callbacks: RunCallbacks
 	child.on('close', (code) => finish(code));
 
 	return {
+		pid: child.pid,
 		cancel() {
 			if (!child.pid) {
 				return;
