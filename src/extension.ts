@@ -30,7 +30,11 @@ let repo: GitRepository | undefined;
 let repoListener: vscode.Disposable | undefined;
 let gitLoaded = false;
 let gitTimer: NodeJS.Timeout | undefined;
-let lastFetch = 0;
+/** The window asks every minute; a focus event may land sooner, so the gap is shorter. */
+const FETCH_MIN_GAP = 30_000;
+const FETCH_BACKOFF = 5 * 60_000;
+let nextFetchAt = 0;
+let fetching = false;
 let pollTimer: NodeJS.Timeout | undefined;
 let lastSent = '';
 let commitWithPushRunning = false;
@@ -86,21 +90,32 @@ function subscribeToRepo() {
 	repoListener = repo?.state.onDidChange(() => scheduleGit());
 }
 
-/** Refresh ahead/behind once when a window opens, so the counts are not stale. */
+/** VS Code fetches on its own when this is on; do not duplicate the traffic. */
+function autofetchEnabled(): boolean {
+	if (!repo) {
+		return false;
+	}
+	return Boolean(vscode.workspace.getConfiguration('git', repo.rootUri).get('autofetch'));
+}
+
+/** Refreshes ahead/behind. Cheap enough to run every minute while the window is open. */
 async function fetchOnce(): Promise<void> {
-	if (!repo || !repo.state.HEAD?.upstream || Date.now() - lastFetch < 60_000) {
+	if (!repo || fetching || !repo.state.HEAD?.upstream || Date.now() < nextFetchAt || autofetchEnabled()) {
 		return;
 	}
-	lastFetch = Date.now();
+
+	fetching = true;
+	nextFetchAt = Date.now() + FETCH_MIN_GAP;
 
 	try {
 		await fetchRemote(repo.rootUri.fsPath);
+		await refreshGit();
 	} catch (error) {
+		nextFetchAt = Date.now() + FETCH_BACKOFF;
 		sendLog('git', describeError(error, 'fetch failed'), 'error');
-		return;
+	} finally {
+		fetching = false;
 	}
-
-	await refreshGit();
 }
 
 async function loadGit() {
@@ -730,6 +745,11 @@ function handleMessage(message: unknown) {
 			await pushNow(root);
 			await refreshGit();
 		});
+		return;
+	}
+
+	if (payload.type === 'git-fetch') {
+		void fetchOnce();
 		return;
 	}
 

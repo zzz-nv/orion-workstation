@@ -227,7 +227,6 @@ function renderGit(state) {
 
 	stagedCount = state.staged.length;
 	aheadCount = state.ahead;
-	behindCount = state.behind;
 	hasUpstream = Boolean(state.upstream);
 	el.stageAll.disabled = state.unstaged.length === 0;
 	el.unstageAll.disabled = state.staged.length === 0;
@@ -1106,7 +1105,6 @@ let commitPushing = false;
 let amending = false;
 let reverting = false;
 let aheadCount = 0;
-let behindCount = 0;
 let hasUpstream = false;
 let pushAfterCommit = false;
 
@@ -1153,8 +1151,7 @@ pushToggle.addEventListener('click', () => {
 });
 
 function updatePullButton() {
-	pullButton.disabled =
-		pulling || !hasUpstream || behindCount === 0 || committing || pushing || commitPushing || amending || reverting;
+	pullButton.disabled = pulling || !hasUpstream || committing || pushing || commitPushing || amending || reverting;
 	pullButton.firstChild.textContent = pulling ? 'Pulling ' : 'Pull ';
 }
 
@@ -1174,6 +1171,17 @@ function submitPull() {
 }
 
 pullButton.addEventListener('click', submitPull);
+
+/* Keeps ahead/behind fresh while the window is visible; Pull works without it. */
+setInterval(() => {
+	if (!document.hidden) {
+		send({ type: 'git-fetch' });
+	}
+}, 60_000);
+
+window.addEventListener('focus', () => {
+	send({ type: 'git-fetch' });
+});
 
 function submitPush() {
 	if (pushing || committing || (aheadCount === 0 && hasUpstream)) {
