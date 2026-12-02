@@ -4,8 +4,13 @@
   "description": "The Developer Cockpit.",
   "version": "0.0.1",
   "publisher": "zzz-nv",
+  "license": "MIT",
   "engines": {
     "vscode": "^1.146.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/zzz-nv/orion-workstation"
   },
   "categories": [
     "Other"
