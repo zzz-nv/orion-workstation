@@ -3,6 +3,7 @@
   "displayName": "Orion",
   "description": "The Developer Cockpit.",
   "version": "0.0.1",
+  "publisher": "zzz-nv",
   "engines": {
     "vscode": "^1.146.0"
   },
