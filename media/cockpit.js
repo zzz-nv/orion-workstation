@@ -45,8 +45,15 @@ function applyTheme(surfaces) {
 
 	if (Array.isArray(surfaces.ansi) && surfaces.ansi.length === 16) {
 		ansiPalette = surfaces.ansi.slice();
-		renderOutput();
 	}
+
+	term.options.theme = {
+		...term.options.theme,
+		background: root.style.getPropertyValue('--sunken') || term.options.theme.background,
+		foreground: root.style.getPropertyValue('--text') || term.options.theme.foreground,
+		cursor: root.style.getPropertyValue('--text') || term.options.theme.cursor,
+		ansi: ansiPalette,
+	};
 }
 
 function hexToRgb(hex) {
@@ -137,6 +144,8 @@ function handleMessage(message) {
 		cmdRoot.title = message.name || '';
 	} else if (message.type === 'run-start') {
 		startRunUi(message.command);
+	} else if (message.type === 'term') {
+		writeSource(message.source || 'cmd', message.data, false);
 	} else if (message.type === 'run-end') {
 		endRunUi(message.code);
 	} else if (message.type === 'run-refused') {
@@ -762,12 +771,12 @@ function renderServers(list) {
 	const names = list.map((entry) => entry.name).reverse();
 	sources = ['git', 'cmd', ...names];
 
-	if (selectedSource !== 'all' && !sources.includes(selectedSource)) {
-		selectedSource = 'all';
+	if (activeSource !== 'all' && !sources.includes(activeSource)) {
+		activeSource = 'all';
 	}
 
 	renderFilters();
-	renderOutput();
+	replay();
 
 	serverList.replaceChildren(...list.map(buildServerRow));
 	serverAdd.disabled = list.length >= 5;
@@ -924,6 +933,8 @@ function startRunUi(command) {
 	updateFakeCaret();
 	setRunStatus('running', 'run');
 
+	writeSource('cmd', `\r\n\u001b[2m$ ${command}\u001b[0m\r\n`, true);
+
 	clearInterval(runTick);
 	runTick = setInterval(() => {
 		setRunStatus(Math.round((Date.now() - runStarted) / 1000) + 's', 'run');
@@ -935,6 +946,8 @@ function endRunUi(code) {
 	clearInterval(runTick);
 	runTick = undefined;
 	cmdField.readOnly = false;
+
+	writeSource('cmd', `\u001b[2m[exit ${code === null ? 'cancelled' : code}]\u001b[0m\r\n`, true);
 
 	const seconds = ((Date.now() - runStarted) / 1000).toFixed(1) + 's';
 	if (code === 0) {
@@ -975,7 +988,7 @@ cmdField.addEventListener('keydown', (event) => {	if (running) {
 	if (event.key === 'Enter') {
 		const command = cmdField.value.trim();
 		if (command) {
-			send({ type: 'run', command });
+			send({ type: 'run', command, cols: term.cols, rows: term.rows });
 		}
 	}
 });
@@ -1202,122 +1215,6 @@ const ANSI_COLORS = [
 ];
 
 let ansiPalette = ANSI_COLORS.slice();
-
-function ansi256(index) {
-	if (index < 16) {
-		return ansiPalette[index];
-	}
-	if (index >= 232) {
-		const level = 8 + (index - 232) * 10;
-		return `rgb(${level}, ${level}, ${level})`;
-	}
-
-	const value = index - 16;
-	const step = (n) => (n === 0 ? 0 : 55 + n * 40);
-	const r = Math.floor(value / 36);
-	const g = Math.floor((value % 36) / 6);
-	const b = value % 6;
-	return `rgb(${step(r)}, ${step(g)}, ${step(b)})`;
-}
-
-function applyAnsiCodes(state, codes) {
-	const parts = codes.split(';').map((part) => (part === '' ? 0 : Number(part)));
-
-	for (let i = 0; i < parts.length; i += 1) {
-		const code = parts[i];
-
-		if (code === 0) {
-			state.fg = null;
-			state.bg = null;
-			state.bold = false;
-			state.dim = false;
-			state.underline = false;
-		} else if (code === 1) {
-			state.bold = true;
-		} else if (code === 2) {
-			state.dim = true;
-		} else if (code === 4) {
-			state.underline = true;
-		} else if (code === 22) {
-			state.bold = false;
-			state.dim = false;
-		} else if (code === 24) {
-			state.underline = false;
-		} else if (code >= 30 && code <= 37) {
-			state.fg = ansiPalette[code - 30];
-		} else if (code === 39) {
-			state.fg = null;
-		} else if (code >= 40 && code <= 47) {
-			state.bg = ansiPalette[code - 40];
-		} else if (code === 49) {
-			state.bg = null;
-		} else if (code >= 90 && code <= 97) {
-			state.fg = ansiPalette[code - 90 + 8];
-		} else if (code >= 100 && code <= 107) {
-			state.bg = ansiPalette[code - 100 + 8];
-		} else if (code === 38 || code === 48) {
-			const target = code === 38 ? 'fg' : 'bg';
-			const mode = parts[i + 1];
-
-			if (mode === 5) {
-				state[target] = ansi256(parts[i + 2]);
-				i += 2;
-			} else if (mode === 2) {
-				state[target] = `rgb(${parts[i + 2]}, ${parts[i + 3]}, ${parts[i + 4]})`;
-				i += 4;
-			}
-		}
-	}
-}
-
-function appendAnsiSpan(parent, text, state) {
-	if (!text) {
-		return;
-	}
-
-	const span = document.createElement('span');
-	span.textContent = text;
-
-	if (state.fg) {
-		span.style.color = state.fg;
-	}
-	if (state.bg) {
-		span.style.backgroundColor = state.bg;
-	}
-	if (state.bold) {
-		span.style.fontWeight = '600';
-	}
-	if (state.dim) {
-		span.style.opacity = '0.7';
-	}
-	if (state.underline) {
-		span.style.textDecoration = 'underline';
-	}
-
-	parent.append(span);
-}
-
-function ansiFragment(text) {
-	const cleaned = text
-		.replace(/\u001b\][^\u0007]*(\u0007|\u001b\\)/g, '')
-		.replace(/\u001b\[[0-9;?]*[A-LN-Za-ln-z]/g, '');
-
-	const fragment = document.createDocumentFragment();
-	const state = { fg: null, bg: null, bold: false, dim: false, underline: false };
-	const pattern = /\u001b\[([0-9;]*)m/g;
-	let last = 0;
-	let match = pattern.exec(cleaned);
-
-	while (match) {
-		appendAnsiSpan(fragment, cleaned.slice(last, match.index), state);
-		applyAnsiCodes(state, match[1]);
-		last = pattern.lastIndex;
-		match = pattern.exec(cleaned);
-	}
-
-	appendAnsiSpan(fragment, cleaned.slice(last), state);
-	return fragment;
-}
 
 /* ---------- history ---------- */
 
@@ -1559,77 +1456,99 @@ document.addEventListener('keydown', (event) => {
 
 const outBody = document.getElementById('out-body');
 const outFilters = document.getElementById('out-filters');
-const MAX_ENTRIES = 2000;
-const MAX_ROWS = 500;
+const HISTORY_LIMIT = 200000;
 
-let entries = [];
-let sources = ['git', 'cmd'];
-let selectedSource = 'all';
-let lastRowSource = '';
+const uiFontSize = parseFloat(getComputedStyle(document.documentElement).fontSize) || 13;
 
-function matchesSelection(entry) {
-	if (selectedSource === 'all') {
-		return !entry.detail;
-	}
-	return entry.source === selectedSource;
+function cssVar(name, fallback) {
+	const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+	return value || fallback;
 }
+
+const term = new Terminal({
+	cursorBlink: false,
+	cursorStyle: 'bar',
+	cursorInactiveStyle: 'none',
+	disableStdin: true,
+	fontFamily: 'Consolas, "Cascadia Mono", monospace',
+	fontSize: Math.round(uiFontSize * 0.95),
+	lineHeight: 1.35,
+	scrollback: 20000,
+	theme: {
+		background: cssVar('--sunken', '#0d1117'),
+		foreground: cssVar('--text', '#ccd3dd'),
+		cursor: cssVar('--text', '#ccd3dd'),
+		selectionBackground: '#264f78',
+		ansi: ansiPalette,
+	},
+});
+
+const fitAddon = new FitAddon.FitAddon();
+term.loadAddon(fitAddon);
+term.open(outBody);
+fitAddon.fit();
+
+const histories = new Map();
+
+function historyOf(name) {
+	let entry = histories.get(name);
+	if (!entry) {
+		entry = { chunks: [], size: 0 };
+		histories.set(name, entry);
+	}
+	return entry;
+}
+
+function remember(name, text) {
+	const entry = historyOf(name);
+	entry.chunks.push(text);
+	entry.size += text.length;
+
+	while (entry.size > HISTORY_LIMIT && entry.chunks.length > 1) {
+		const removed = entry.chunks.shift();
+		entry.size -= removed.length;
+	}
+}
+
+let activeSource = 'all';
+let sources = ['git', 'cmd'];
+
+function replay() {
+	term.clear();
+	term.reset();
+	for (const chunk of historyOf(activeSource).chunks) {
+		term.write(chunk);
+	}
+}
+
+/** Raw output stays in its own tab; our own messages also land in the All timeline. */
+function writeSource(name, text, alsoAll) {
+	remember(name, text);
+	if (alsoAll) {
+		remember('all', text);
+	}
+
+	if (activeSource === name) {
+		term.write(text);
+	} else if (alsoAll && activeSource === 'all') {
+		term.write(text);
+	}
+}
+
+const TONE_COLOR = {
+	error: '\u001b[31m',
+	stderr: '\u001b[33m',
+	ok: '\u001b[32m',
+	plain: '\u001b[37m',
+};
 
 function addEntry(entry) {
-	entries.push(entry);
-	if (entries.length > MAX_ENTRIES) {
-		entries.splice(0, entries.length - MAX_ENTRIES);
-	}
+	const source = entry.source || 'cmd';
+	const text = entry.text.includes('\u001b[')
+		? entry.text
+		: `${TONE_COLOR[entry.tone] || TONE_COLOR.plain}${entry.text}\u001b[0m`;
 
-	if (matchesSelection(entry)) {
-		appendRow(entry);
-	}
-}
-
-function appendRow(entry, scroll = true) {
-	const continues = entry.source === lastRowSource && (entry.raw || entry.detail);
-	lastRowSource = entry.source;
-
-	const row = document.createElement('div');
-	row.className =
-		'out-line' +
-		(continues ? ' is-cont' : ' is-start') +
-		(entry.detail && !entry.raw ? ' is-detail' : '');
-
-	const source = document.createElement('span');
-	source.className = 'src src-' + (entry.source || 'cmd');
-	source.textContent = entry.source || 'cmd';
-
-	const text = document.createElement('span');
-	text.className =
-		'msg' + (entry.tone === 'error' ? ' is-error' : '') + (entry.tone === 'stderr' ? ' is-stderr' : '');
-
-	if (entry.text.includes('\u001b[')) {
-		text.append(ansiFragment(entry.text));
-	} else {
-		text.textContent = entry.text;
-	}
-
-	row.append(source, text);
-	outBody.append(row);
-
-	while (outBody.children.length > MAX_ROWS) {
-		outBody.firstElementChild.remove();
-	}
-
-	if (scroll) {
-		outBody.scrollTop = outBody.scrollHeight;
-	}
-}
-
-function renderOutput() {
-	outBody.replaceChildren();
-	lastRowSource = '';
-
-	for (const entry of entries.filter(matchesSelection).slice(-MAX_ROWS)) {
-		appendRow(entry, false);
-	}
-
-	outBody.scrollTop = outBody.scrollHeight;
+	writeSource(source, `${text}\r\n`, !entry.raw && !entry.detail);
 }
 
 function renderFilters() {
@@ -1639,12 +1558,12 @@ function renderFilters() {
 	const makeChip = (name) => {
 		const chip = document.createElement('button');
 		chip.type = 'button';
-		chip.className = 'chip' + (selectedSource === name ? ' is-on' : '');
+		chip.className = 'chip' + (activeSource === name ? ' is-on' : '');
 		chip.textContent = name === 'all' ? 'All' : name;
 		chip.addEventListener('click', () => {
-			selectedSource = name;
+			activeSource = name;
 			renderFilters();
-			renderOutput();
+			replay();
 		});
 		return chip;
 	};
@@ -1661,15 +1580,63 @@ function renderFilters() {
 }
 
 function resetOutput() {
-	entries = [];
-	selectedSource = 'all';
-	lastRowSource = '';
+	histories.clear();
+	activeSource = 'all';
 	sources = ['git', 'cmd', ...serverEntries.map((entry) => entry.name).reverse()];
-	outBody.replaceChildren();
+	replay();
 	renderFilters();
 }
 
+window.addEventListener('resize', () => {
+	fitAddon.fit();
+	if (running) {
+		send({ type: 'term-resize', cols: term.cols, rows: term.rows });
+	}
+});
+
 renderFilters();
+renderPushToggle();
+
+function bufferText() {
+	const buffer = term.buffer.active;
+	const lines = [];
+	for (let i = 0; i < buffer.length; i += 1) {
+		const line = buffer.getLine(i);
+		if (line) {
+			lines.push(line.translateToString(true));
+		}
+	}
+	return lines.join('\n').trimEnd();
+}
+
+const copyButton = document.getElementById('copy-output');
+
+copyButton.addEventListener('click', () => {
+	const text = term.getSelection() || bufferText();
+	if (!text) {
+		return;
+	}
+
+	void navigator.clipboard.writeText(text);
+	const label = copyButton.textContent;
+	copyButton.textContent = 'Copied';
+	setTimeout(() => {
+		copyButton.textContent = label;
+	}, 900);
+});
+
+/* Ctrl+C copies when there's a terminal selection; the strip keeps its cancel binding. */
+document.addEventListener('keydown', (event) => {
+	if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'c' || document.activeElement === cmdField) {
+		return;
+	}
+
+	const selection = term.getSelection();
+	if (selection) {
+		event.preventDefault();
+		void navigator.clipboard.writeText(selection);
+	}
+});
 
 document.getElementById('clear-output').addEventListener('click', () => {
 	resetOutput();

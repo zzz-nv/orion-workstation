@@ -1,5 +1,8 @@
 export interface CockpitHtmlOptions {
 	styleHref: string;
+	xtermStyleHref: string;
+	xtermScriptHref: string;
+	fitScriptHref: string;
 	iconHref: string;
 	scriptHref: string;
 	token: string;
@@ -12,6 +15,7 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 <meta charset="UTF-8" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; script-src 'self';" />
 <meta name="orion-token" content="${options.token}" />
+<link href="${options.xtermStyleHref}" rel="stylesheet" />
 <link href="${options.styleHref}" rel="stylesheet" />
 <link rel="icon" href="${options.iconHref}" />
 <title>Orion</title>
@@ -121,6 +125,7 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 			<span class="zone-title">Console</span>
 			<div class="filters" id="out-filters"></div>
 			<span class="head-spacer"></span>
+			<button class="ghost-btn" id="copy-output" type="button">Copy</button>
 			<button class="ghost-btn" id="clear-output" type="button">Clear</button>
 			<button class="ghost-btn" id="reset-output" type="button">Reset terminal</button>
 		</header>
@@ -231,6 +236,8 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 	</div>
 </div>
 
+<script src="${options.xtermScriptHref}"></script>
+<script src="${options.fitScriptHref}"></script>
 <script src="${options.scriptHref}" defer></script>
 </body>
 </html>`;

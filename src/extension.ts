@@ -8,7 +8,7 @@ import { reapOrphans, writeProcesses } from './reap';
 import { loadServers, saveServers, ServerConfig } from './servers';
 import { createNote, deleteNote, ensureExcluded, listNotes, readNote, renameNote, writeNote } from './notes';
 import { SettingsStore } from './settings';
-import { looksLikeServer, runCommand, RunningCommand } from './runner';
+import { PtySession, startPty } from './pty';
 import { resolveThemeSurfaces } from './theme';
 
 let server: OrionServer | undefined;
@@ -38,9 +38,9 @@ let fetching = false;
 let pollTimer: NodeJS.Timeout | undefined;
 let lastSent = '';
 let commitWithPushRunning = false;
-let activeRun: RunningCommand | undefined;
+let activeRunPty: PtySession | undefined;
 let servers: ServerConfig[] = [];
-const runningServers = new Map<string, RunningCommand>();
+const runningServers = new Map<string, PtySession>();
 const stoppingServers = new Set<string>();
 const crashedServers = new Set<string>();
 
@@ -288,8 +288,8 @@ function startServerById(id: string) {
 	stoppingServers.delete(id);
 	sendLog(config.name, 'starting', 'plain');
 
-	const child = runCommand(folder, config.command, {
-		onLine: (line, stream) => sendLog(config.name, line, stream === 'err' ? 'stderr' : 'plain', true, true),
+	const session = startPty(folder, config.command, 120, 40, {
+		onData: (data) => server?.send({ type: 'term', source: config.name, data }),
 		onExit: (code) => {
 			runningServers.delete(id);
 			const wasStopping = stoppingServers.delete(id);
@@ -306,7 +306,12 @@ function startServerById(id: string) {
 		},
 	});
 
-	runningServers.set(id, child);
+	if (!session) {
+		sendLog(config.name, 'could not start the server', 'error');
+		return;
+	}
+
+	runningServers.set(id, session);
 	persistPids();
 	pushServers();
 }
@@ -324,7 +329,7 @@ function handleMessage(message: unknown) {
 	if (!message || typeof message !== 'object') {
 		return;
 	}
-	const payload = message as { type?: string; path?: unknown; message?: unknown; push?: unknown; branch?: unknown; remote?: unknown; key?: unknown; value?: unknown; name?: unknown; text?: unknown; from?: unknown; command?: unknown; id?: unknown; sha?: unknown; mode?: unknown };
+	const payload = message as { type?: string; path?: unknown; message?: unknown; push?: unknown; branch?: unknown; remote?: unknown; key?: unknown; value?: unknown; name?: unknown; text?: unknown; from?: unknown; command?: unknown; id?: unknown; sha?: unknown; mode?: unknown; cols?: unknown; rows?: unknown };
 
 	if (payload.type === 'ready') {
 		// A new window must always receive a full snapshot, even if the state
@@ -414,38 +419,55 @@ function handleMessage(message: unknown) {
 	if (payload.type === 'run' && typeof payload.command === 'string') {
 		const folder = folderPath();
 		const command = payload.command.trim();
+		const cols = typeof payload.cols === 'number' ? payload.cols : 100;
+		const rows = typeof payload.rows === 'number' ? payload.rows : 30;
 
 		if (!folder || !command) {
 			return;
 		}
 
-		if (activeRun) {
+		if (activeRunPty) {
 			sendLog('cmd', 'a command is already running', 'error');
 			server?.send({ type: 'run-refused' });
 			return;
 		}
 
-		if (looksLikeServer(command)) {
-			sendLog('cmd', `${command} is a server \u2014 start it from Servers`, 'error');
-			server?.send({ type: 'run-refused' });
+		server?.send({ type: 'run-start', command });
+
+		try {
+			activeRunPty = startPty(folder, command, cols, rows, {
+				onData: (data) => server?.send({ type: 'term', source: 'cmd', data }),
+				onExit: (code) => {
+					activeRunPty = undefined;
+					server?.send({ type: 'run-end', code });
+				},
+			}) ?? undefined;
+		} catch (error) {
+			activeRunPty = undefined;
+			sendLog('cmd', describeError(error, 'could not start the command'), 'error');
+			server?.send({ type: 'run-end', code: -1 });
 			return;
 		}
 
-		server?.send({ type: 'run-start', command });
-		activeRun = runCommand(folder, command, {
-			onLine: (line, stream) => sendLog('cmd', line, stream === 'err' ? 'stderr' : 'plain', true),
-			onExit: (code) => {
-				activeRun = undefined;
-				server?.send({ type: 'run-end', code });
-			},
-		});
+		if (!activeRunPty) {
+			sendLog('cmd', 'could not start the command', 'error');
+			server?.send({ type: 'run-end', code: -1 });
+		}
+
 		return;
 	}
 
 	if (payload.type === 'run-cancel') {
-		activeRun?.cancel();
-		activeRun = undefined;
+		if (activeRunPty) {
+			activeRunPty.cancel();
+			activeRunPty = undefined;
+		}
 		server?.send({ type: 'run-end', code: null });
+		return;
+	}
+
+	if (payload.type === 'term-resize' && typeof payload.cols === 'number' && typeof payload.rows === 'number') {
+		activeRunPty?.resize(payload.cols, payload.rows);
 		return;
 	}
 
@@ -891,7 +913,7 @@ export function activate(context: vscode.ExtensionContext) {
 		void reapOrphans(workspaceFolder);
 	}
 
-	const openCockpit = vscode.commands.registerCommand('orion.openCockpit', async () => {
+	async function ensureServer(): Promise<OrionServer | undefined> {
 		if (!server) {
 			server = await startServer(context.extensionPath, handleMessage, COCKPIT_PORT, cockpitToken(context));
 			await loadGit();
@@ -906,8 +928,15 @@ export function activate(context: vscode.ExtensionContext) {
 			}, 3000);
 		}
 
-		// Same URL every time, so Edge re-focuses the existing app window.
-		openWindow(server.url);
+		return server;
+	}
+
+	const openCockpit = vscode.commands.registerCommand('orion.openCockpit', async () => {
+		const running = await ensureServer();
+		if (running) {
+			// Same URL every time, so Edge re-focuses the existing app window.
+			openWindow(running.url);
+		}
 	});
 
 	context.subscriptions.push(

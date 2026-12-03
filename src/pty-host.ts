@@ -1,0 +1,55 @@
+import { spawn } from 'node-pty';
+
+/**
+ * Runs a single command inside a real PTY and speaks newline-delimited JSON
+ * over stdio. Lives in its own process because node-pty cannot create a ConPTY
+ * inside the VS Code extension host (it hangs).
+ */
+
+const [command, cwd, colsArg, rowsArg] = process.argv.slice(2);
+const cols = Number(colsArg) || 120;
+const rows = Number(rowsArg) || 30;
+
+function send(message: unknown): void {
+	process.stdout.write(`${JSON.stringify(message)}\n`);
+}
+
+let child;
+try {
+	// A command *line*, not an argv entry: node-pty escapes argument arrays by
+	// quoting them, and cmd.exe then re-parses and mangles inner quotes.
+	child = spawn('cmd.exe', `/c ${command}`, { cols, rows, cwd, useConpty: true });
+} catch (error) {
+	send({ t: 'error', d: error instanceof Error ? `${error.name}: ${error.message}` : String(error) });
+	process.exit(1);
+}
+
+child.onData((data) => send({ t: 'data', d: data }));
+child.onExit((event) => {
+	send({ t: 'exit', c: event.exitCode });
+	// Give stdout a tick to flush before leaving.
+	setTimeout(() => process.exit(0), 10);
+});
+
+process.stdin.setEncoding('utf8');
+let pending = '';
+
+process.stdin.on('data', (chunk: string) => {
+	pending += chunk;
+	const lines = pending.split('\n');
+	pending = lines.pop() ?? '';
+
+	for (const line of lines) {
+		if (!line.trim()) {
+			continue;
+		}
+		try {
+			const message = JSON.parse(line) as { t?: string; cols?: number; rows?: number };
+			if (message.t === 'resize' && typeof message.cols === 'number' && typeof message.rows === 'number') {
+				child.resize(message.cols, message.rows);
+			}
+		} catch {
+			// ignore malformed input
+		}
+	}
+});

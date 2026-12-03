@@ -1267,64 +1267,24 @@ button {
 }
 
 .out-body {
-	padding: 0.5em 0;
+	padding: 0.4em 0 0.4em 2.2em;
 	font-family: var(--mono);
 	font-size: 0.95em;
 	line-height: 1.45;
+	overflow: hidden;
 }
 
-.out-line {
-	display: grid;
-	grid-template-columns: 4em minmax(0, 1fr);
-	gap: 0.8em;
-	padding: 0 1.4em;
+.out-body .xterm {
+	height: 100%;
 }
 
-.out-line.is-start:not(:first-child) {
-	margin-top: 0.8em;
+/* xterm.css paints the scrollback band black; let the panel show through. */
+.out-body .xterm .xterm-viewport {
+	background-color: transparent !important;
 }
 
-.out-line.is-cont .src {
-	visibility: hidden;
-}
-
-.out-line.is-detail .msg {
-	color: var(--dim);
-}
-
-.src {
-	font-size: 0.85em;
-	line-height: 1.45em;
-	text-align: center;
-	border-radius: 3px;
-	padding: 0 0.35em;
-	align-self: start;
-}
-
-.src-dev { color: var(--amber); background: rgba(217, 164, 91, 0.1); }
-.src-servers { color: var(--amber); background: rgba(217, 164, 91, 0.1); }
-.src-git { color: var(--green); background: rgba(111, 191, 115, 0.1); }
-.src-cmd { color: var(--accent); background: rgba(122, 162, 247, 0.1); }
-.src-notes { color: #b48ead; background: rgba(180, 142, 173, 0.1); }
-
-.msg {
-	color: #aab3bf;
-	white-space: pre-wrap;
-	word-break: break-word;
-}
-
-.msg.is-error {
-	color: var(--red);
-}
-
-.msg.is-stderr {
-	color: #c99a9e;
-}
-
-.url {
-	color: var(--accent);
-	text-decoration: underline;
-	text-underline-offset: 2px;
+.out-body .xterm .xterm-screen {
+	background-color: transparent !important;
 }
 
 /* ---------- command strip ---------- */

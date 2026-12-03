@@ -39,6 +39,9 @@ export function startServer(
 			res.end(
 				getCockpitHtml({
 					styleHref: `/cockpit.css?token=${token}`,
+					xtermStyleHref: `/vendor/xterm.css?token=${token}`,
+					xtermScriptHref: `/vendor/xterm.js?token=${token}`,
+					fitScriptHref: `/vendor/addon-fit.js?token=${token}`,
 					iconHref: `/orion.svg?token=${token}`,
 					scriptHref: `/cockpit.js?token=${token}`,
 					token,
@@ -49,6 +52,9 @@ export function startServer(
 
 		const file = pathname === '/cockpit.css' ? 'cockpit.css'
 			: pathname === '/cockpit.js' ? 'cockpit.js'
+			: pathname === '/vendor/xterm.js' ? 'vendor/xterm.js'
+			: pathname === '/vendor/xterm.css' ? 'vendor/xterm.css'
+			: pathname === '/vendor/addon-fit.js' ? 'vendor/addon-fit.js'
 			: pathname === '/orion.svg' ? 'orion.svg'
 			: undefined;
 
