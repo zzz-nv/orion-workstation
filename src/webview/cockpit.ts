@@ -2,7 +2,8 @@ export interface CockpitHtmlOptions {
 	styleHref: string;
 	xtermStyleHref: string;
 	xtermScriptHref: string;
-	fitScriptHref: string;
+	headlessScriptHref: string;
+	shimScriptHref: string;
 	iconHref: string;
 	scriptHref: string;
 	token: string;
@@ -237,7 +238,8 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 </div>
 
 <script src="${options.xtermScriptHref}"></script>
-<script src="${options.fitScriptHref}"></script>
+<script src="${options.shimScriptHref}"></script>
+<script src="${options.headlessScriptHref}"></script>
 <script src="${options.scriptHref}" defer></script>
 </body>
 </html>`;

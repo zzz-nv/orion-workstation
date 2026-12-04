@@ -301,6 +301,7 @@ function startServerById(id: string) {
 				crashedServers.add(id);
 			}
 
+			server?.send({ type: 'term-end', source: config.name, code });
 			sendLog(config.name, ok ? 'stopped' : `crashed (exit ${code})`, ok ? 'plain' : 'error');
 			pushServers();
 		},
@@ -439,18 +440,21 @@ function handleMessage(message: unknown) {
 				onData: (data) => server?.send({ type: 'term', source: 'cmd', data }),
 				onExit: (code) => {
 					activeRunPty = undefined;
+					server?.send({ type: 'term-end', source: 'cmd', code });
 					server?.send({ type: 'run-end', code });
 				},
 			}) ?? undefined;
 		} catch (error) {
 			activeRunPty = undefined;
 			sendLog('cmd', describeError(error, 'could not start the command'), 'error');
+			server?.send({ type: 'term-end', source: 'cmd', code: -1 });
 			server?.send({ type: 'run-end', code: -1 });
 			return;
 		}
 
 		if (!activeRunPty) {
 			sendLog('cmd', 'could not start the command', 'error');
+			server?.send({ type: 'term-end', source: 'cmd', code: -1 });
 			server?.send({ type: 'run-end', code: -1 });
 		}
 
@@ -462,6 +466,7 @@ function handleMessage(message: unknown) {
 			activeRunPty.cancel();
 			activeRunPty = undefined;
 		}
+		server?.send({ type: 'term-end', source: 'cmd', code: null });
 		server?.send({ type: 'run-end', code: null });
 		return;
 	}

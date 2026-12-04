@@ -41,7 +41,8 @@ export function startServer(
 					styleHref: `/cockpit.css?token=${token}`,
 					xtermStyleHref: `/vendor/xterm.css?token=${token}`,
 					xtermScriptHref: `/vendor/xterm.js?token=${token}`,
-					fitScriptHref: `/vendor/addon-fit.js?token=${token}`,
+					headlessScriptHref: `/vendor/xterm-headless.js?token=${token}`,
+					shimScriptHref: `/vendor/shim.js?token=${token}`,
 					iconHref: `/orion.svg?token=${token}`,
 					scriptHref: `/cockpit.js?token=${token}`,
 					token,
@@ -54,7 +55,8 @@ export function startServer(
 			: pathname === '/cockpit.js' ? 'cockpit.js'
 			: pathname === '/vendor/xterm.js' ? 'vendor/xterm.js'
 			: pathname === '/vendor/xterm.css' ? 'vendor/xterm.css'
-			: pathname === '/vendor/addon-fit.js' ? 'vendor/addon-fit.js'
+			: pathname === '/vendor/xterm-headless.js' ? 'vendor/xterm-headless.js'
+			: pathname === '/vendor/shim.js' ? 'vendor/shim.js'
 			: pathname === '/orion.svg' ? 'orion.svg'
 			: undefined;
 

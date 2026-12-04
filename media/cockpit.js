@@ -47,13 +47,10 @@ function applyTheme(surfaces) {
 		ansiPalette = surfaces.ansi.slice();
 	}
 
-	term.options.theme = {
-		...term.options.theme,
-		background: root.style.getPropertyValue('--sunken') || term.options.theme.background,
-		foreground: root.style.getPropertyValue('--text') || term.options.theme.foreground,
-		cursor: root.style.getPropertyValue('--text') || term.options.theme.cursor,
-		ansi: ansiPalette,
-	};
+	// Live panes are drawn from the palette; force the next tick to redraw them.
+	for (const pane of livePanes.values()) {
+		pane.signature = '';
+	}
 }
 
 function hexToRgb(hex) {
@@ -145,7 +142,9 @@ function handleMessage(message) {
 	} else if (message.type === 'run-start') {
 		startRunUi(message.command);
 	} else if (message.type === 'term') {
-		writeSource(message.source || 'cmd', message.data, true);
+		writeTerm(message.source || 'cmd', message.data);
+	} else if (message.type === 'term-end') {
+		finishLive(message.source || 'cmd', message.code);
 	} else if (message.type === 'run-end') {
 		endRunUi(message.code);
 	} else if (message.type === 'run-refused') {
@@ -776,7 +775,7 @@ function renderServers(list) {
 	}
 
 	renderFilters();
-	replay();
+	applyFilter();
 
 	serverList.replaceChildren(...list.map(buildServerRow));
 	serverAdd.disabled = list.length >= 5;
@@ -933,7 +932,9 @@ function startRunUi(command) {
 	updateFakeCaret();
 	setRunStatus('running', 'run');
 
-	writeSource('cmd', `\r\n\u001b[2m$ ${command}\u001b[0m\r\n`, true);
+	// The pane exists from the start, so even silent commands leave a trace.
+	makeLivePane('cmd');
+	syncPtySize();
 
 	clearInterval(runTick);
 	runTick = setInterval(() => {
@@ -946,8 +947,6 @@ function endRunUi(code) {
 	clearInterval(runTick);
 	runTick = undefined;
 	cmdField.readOnly = false;
-
-	writeSource('cmd', `\u001b[2m[exit ${code === null ? 'cancelled' : code}]\u001b[0m\r\n`, true);
 
 	const seconds = ((Date.now() - runStarted) / 1000).toFixed(1) + 's';
 	if (code === 0) {
@@ -988,7 +987,7 @@ cmdField.addEventListener('keydown', (event) => {	if (running) {
 	if (event.key === 'Enter') {
 		const command = cmdField.value.trim();
 		if (command) {
-			send({ type: 'run', command, cols: term.cols, rows: term.rows });
+			send({ type: 'run', command });
 		}
 	}
 });
@@ -1453,102 +1452,335 @@ document.addEventListener('keydown', (event) => {
 });
 
 /* ---------- output ---------- */
+/* ---------- output ---------- */
 
 const outBody = document.getElementById('out-body');
 const outFilters = document.getElementById('out-filters');
-const HISTORY_LIMIT = 200000;
+const MAX_PANES = 120;
+const RENDER_INTERVAL = 100;
+const EMULATOR_ROWS = 30;
+const EMULATOR_SCROLLBACK = 20000;
 
 const uiFontSize = parseFloat(getComputedStyle(document.documentElement).fontSize) || 13;
+const consoleFontSize = Math.round(uiFontSize * 0.95);
+const consoleFontFamily = getComputedStyle(outBody).fontFamily || 'Consolas, monospace';
 
-function cssVar(name, fallback) {
-	const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-	return value || fallback;
-}
+outBody.style.fontSize = `${consoleFontSize}px`;
+outBody.style.setProperty('--tag-font', `${Math.round(consoleFontSize * 0.85)}px`);
 
-const term = new Terminal({
-	cursorBlink: false,
-	cursorStyle: 'bar',
-	cursorInactiveStyle: 'none',
-	disableStdin: true,
-	fontFamily: 'Consolas, "Cascadia Mono", monospace',
-	fontSize: Math.round(uiFontSize * 0.95),
-	lineHeight: 1.35,
-	scrollback: 20000,
-	theme: {
-		background: cssVar('--sunken', '#0d1117'),
-		foreground: cssVar('--text', '#ccd3dd'),
-		cursor: cssVar('--text', '#ccd3dd'),
-		selectionBackground: '#264f78',
-		ansi: ansiPalette,
-	},
-});
+const HeadlessTerminal = window.exports && window.exports.Terminal;
 
-const fitAddon = new FitAddon.FitAddon();
-term.loadAddon(fitAddon);
-term.open(outBody);
-fitAddon.fit();
-
-const histories = new Map();
-
-function historyOf(name) {
-	let entry = histories.get(name);
-	if (!entry) {
-		entry = { chunks: [], size: 0 };
-		histories.set(name, entry);
-	}
-	return entry;
-}
-
-function remember(name, text) {
-	const entry = historyOf(name);
-	entry.chunks.push(text);
-	entry.size += text.length;
-
-	while (entry.size > HISTORY_LIMIT && entry.chunks.length > 1) {
-		const removed = entry.chunks.shift();
-		entry.size -= removed.length;
-	}
-}
+/** Width of one character in the console font, measured once. */
+const CELL_WIDTH = (() => {
+	const probe = document.createElement('span');
+	probe.textContent = 'MMMMMMMMMM';
+	probe.style.cssText = `position:absolute;visibility:hidden;white-space:pre;font-family:${consoleFontFamily};font-size:${consoleFontSize}px`;
+	document.body.append(probe);
+	const width = probe.getBoundingClientRect().width / 10 || 8;
+	probe.remove();
+	return width;
+})();
 
 let activeSource = 'all';
 let sources = ['git', 'cmd'];
+const panes = [];
+const livePanes = new Map();
 
-function replay() {
-	term.clear();
-	term.reset();
-	for (const chunk of historyOf(activeSource).chunks) {
-		term.write(chunk);
+function nearBottom() {
+	return outBody.scrollHeight - outBody.scrollTop - outBody.clientHeight < 48;
+}
+
+function scrollToBottom() {
+	outBody.scrollTop = outBody.scrollHeight;
+	requestAnimationFrame(() => {
+		outBody.scrollTop = outBody.scrollHeight;
+	});
+}
+
+function trimPanes() {
+	while (panes.length > MAX_PANES) {
+		const old = panes.shift();
+		for (const [name, pane] of livePanes) {
+			if (pane === old) {
+				livePanes.delete(name);
+			}
+		}
+		old.el.remove();
 	}
 }
 
-/** Raw output stays in its own tab; our own messages also land in the All timeline. */
-function writeSource(name, text, alsoAll) {
-	remember(name, text);
-	if (alsoAll) {
-		remember('all', text);
-	}
-
-	if (activeSource === name) {
-		term.write(text);
-	} else if (alsoAll && activeSource === 'all') {
-		term.write(text);
+function applyFilter() {
+	for (const pane of panes) {
+		if (activeSource === 'all') {
+			pane.el.hidden = pane.el.dataset.detail === '1';
+		} else {
+			pane.el.hidden = pane.source !== activeSource;
+		}
 	}
 }
 
-const TONE_COLOR = {
-	error: '\u001b[31m',
-	stderr: '\u001b[33m',
-	ok: '\u001b[32m',
-	plain: '\u001b[37m',
-};
+function createPane(source) {
+	const el = document.createElement('div');
+	el.className = 'pane';
+	el.dataset.source = source;
+
+	const body = document.createElement('div');
+	body.className = 'pane-body';
+	el.append(body);
+
+	const follow = nearBottom();
+	outBody.append(el);
+
+	const pane = { source, el, body, em: null, signature: '' };
+	panes.push(pane);
+	trimPanes();
+	applyFilter();
+
+	if (follow) {
+		scrollToBottom();
+	}
+
+	return pane;
+}
+
+function labelChip(source) {
+	const chip = document.createElement('span');
+	chip.className = 'pane-tag ' + (source === 'git' ? 'tag-git' : source === 'cmd' ? 'tag-cmd' : 'tag-srv');
+	chip.textContent = source;
+	return chip;
+}
+
+function ansiCss(index) {
+	if (index < 16) {
+		return ansiPalette[index];
+	}
+	if (index >= 232) {
+		const level = 8 + (index - 232) * 10;
+		return `rgb(${level},${level},${level})`;
+	}
+	const value = index - 16;
+	const step = (n) => (n === 0 ? 0 : 55 + n * 40);
+	return `rgb(${step(Math.floor(value / 36))},${step(Math.floor((value % 36) / 6))},${step(value % 6)})`;
+}
+
+function cellStyle(cell) {
+	const parts = [];
+
+	if (!cell.isFgDefault()) {
+		const color = cell.getFgColor();
+		parts.push(
+			cell.isFgRGB()
+				? `color:rgb(${(color >> 16) & 255},${(color >> 8) & 255},${color & 255})`
+				: `color:${ansiCss(color)}`
+		);
+	}
+
+	if (!cell.isBgDefault()) {
+		const color = cell.getBgColor();
+		parts.push(
+			cell.isBgRGB()
+				? `background:rgb(${(color >> 16) & 255},${(color >> 8) & 255},${color & 255})`
+				: `background:${ansiCss(color)}`
+		);
+	}
+
+	if (cell.isBold()) {
+		parts.push('font-weight:600');
+	}
+	if (cell.isDim()) {
+		parts.push('opacity:0.65');
+	}
+	if (cell.isUnderline()) {
+		parts.push('text-decoration:underline');
+	}
+
+	return parts.join(';');
+}
+
+function contentWidth(line) {
+	let last = 0;
+	for (let x = 0; x < line.length; x += 1) {
+		const cell = line.getCell(x);
+		if (!cell) {
+			break;
+		}
+		const chars = cell.getChars() || ' ';
+		if (chars !== ' ' || !cell.isFgDefault() || !cell.isBgDefault()) {
+			last = x + 1;
+		}
+	}
+	return last;
+}
+
+/** Turn an emulator's screen into rows: chip on the first line, styles on every cell. */
+function rowsFromEmulator(emulator, source) {
+	const buffer = emulator.buffer.active;
+	const fragment = document.createDocumentFragment();
+	const built = [];
+
+	for (let i = 0; i < buffer.length; i += 1) {
+		const line = buffer.getLine(i);
+		if (!line) {
+			continue;
+		}
+
+		const row = document.createElement('div');
+		row.className = 'pane-line';
+
+		const text = document.createElement('span');
+		text.className = 'pane-text';
+		row.append(text);
+
+		let run = null;
+		const width = contentWidth(line);
+		for (let x = 0; x < width; x += 1) {
+			const cell = line.getCell(x);
+			if (!cell) {
+				break;
+			}
+			const chars = cell.getChars() || ' ';
+			const style = cellStyle(cell);
+
+			if (!run || run.style !== style) {
+				const span = document.createElement('span');
+				if (style) {
+					span.setAttribute('style', style);
+				}
+				text.append(span);
+				run = { span, style };
+			}
+			run.span.append(chars);
+		}
+
+		built.push({ row, empty: width === 0 });
+	}
+
+	while (built.length > 0 && built[built.length - 1].empty) {
+		built.pop();
+	}
+
+	built.forEach((entry, index) => {
+		if (index === 0) {
+			entry.row.prepend(labelChip(source));
+		} else {
+			const spacer = document.createElement('span');
+			spacer.className = 'pane-tag is-empty';
+			entry.row.prepend(spacer);
+		}
+		fragment.append(entry.row);
+	});
+
+	return fragment;
+}
+
+function paneSignature(pane) {
+	const buffer = pane.em.buffer.active;
+	const last = buffer.getLine(buffer.length - 1);
+	const text = last ? last.translateToString(true) : '';
+	return `${buffer.length}:${buffer.cursorX},${buffer.cursorY}:${text}`;
+}
+
+function renderPane(pane) {
+	if (!pane.em) {
+		return;
+	}
+	const follow = nearBottom();
+	pane.body.replaceChildren(rowsFromEmulator(pane.em, pane.source));
+	if (follow) {
+		scrollToBottom();
+	}
+}
+
+function sizeEmulator(pane) {
+	if (!pane.em) {
+		return;
+	}
+	// A few pixels of slack: the measured cell width can be a hair narrow, and
+	// one extra column would push the text past the panel edge.
+	const cols = Math.max(20, Math.floor((pane.body.clientWidth - 20) / CELL_WIDTH));
+	if (cols !== pane.em.cols) {
+		pane.em.resize(cols, EMULATOR_ROWS);
+		pane.signature = '';
+	}
+}
+
+function makeLivePane(source) {
+	const pane = createPane(source);
+	pane.el.classList.add('is-live');
+
+	if (!HeadlessTerminal) {
+		pane.body.textContent = 'terminal emulator failed to load';
+		return pane;
+	}
+
+	pane.em = new HeadlessTerminal({
+		cols: Math.max(20, Math.floor((pane.body.clientWidth - 20) / CELL_WIDTH)),
+		rows: EMULATOR_ROWS,
+		scrollback: EMULATOR_SCROLLBACK,
+		allowProposedApi: true,
+	});
+
+	livePanes.set(source, pane);
+	pane.signature = paneSignature(pane);
+	renderPane(pane);
+	return pane;
+}
+
+function writeTerm(source, data) {
+	let pane = livePanes.get(source);
+	if (!pane) {
+		pane = makeLivePane(source);
+	}
+	if (!pane.em) {
+		return;
+	}
+	pane.em.write(data);
+}
+
+function finishLive(source, code) {
+	const pane = livePanes.get(source);
+	if (!pane || !pane.em) {
+		return;
+	}
+
+	if (typeof code === 'number' && code !== 0) {
+		pane.em.write(`\r\n\u001b[2m[exit ${code}]\u001b[0m\r\n`);
+	}
+
+	// Let the parser catch up, then draw the final screen once.
+	setTimeout(() => {
+		if (!pane.em) {
+			return;
+		}
+		renderPane(pane);
+		livePanes.delete(source);
+		pane.em.dispose();
+		pane.em = null;
+		pane.el.classList.remove('is-live');
+	}, 60);
+}
+
+function textPane(source, text, tone, detail) {
+	const pane = createPane(source);
+	if (detail) {
+		pane.el.dataset.detail = '1';
+	}
+
+	const row = document.createElement('div');
+	row.className = 'pane-line';
+	row.append(labelChip(source));
+
+	const span = document.createElement('span');
+	span.className = 'pane-text' + (tone === 'error' ? ' tone-error' : tone === 'ok' ? ' tone-ok' : '');
+	span.textContent = text;
+	row.append(span);
+
+	pane.body.append(row);
+	return pane;
+}
 
 function addEntry(entry) {
-	const source = entry.source || 'cmd';
-	const text = entry.text.includes('\u001b[')
-		? entry.text
-		: `${TONE_COLOR[entry.tone] || TONE_COLOR.plain}${entry.text}\u001b[0m`;
-
-	writeSource(source, `${text}\r\n`, !entry.raw && !entry.detail);
+	textPane(entry.source || 'cmd', entry.text, entry.tone, Boolean(entry.detail));
 }
 
 function renderFilters() {
@@ -1563,7 +1795,7 @@ function renderFilters() {
 		chip.addEventListener('click', () => {
 			activeSource = name;
 			renderFilters();
-			replay();
+			applyFilter();
 		});
 		return chip;
 	};
@@ -1579,40 +1811,88 @@ function renderFilters() {
 	outFilters.replaceChildren(...nodes);
 }
 
+function paneText(pane) {
+	if (pane.em) {
+		const buffer = pane.em.buffer.active;
+		const lines = [];
+		for (let i = 0; i < buffer.length; i += 1) {
+			const line = buffer.getLine(i);
+			if (line) {
+				lines.push(line.translateToString(true));
+			}
+		}
+		return lines.join('\n').trimEnd();
+	}
+
+	return pane.body.innerText.trimEnd();
+}
+
+function visibleText() {
+	return panes
+		.filter((pane) => !pane.el.hidden)
+		.map(paneText)
+		.filter(Boolean)
+		.join('\n\n');
+}
+
 function resetOutput() {
-	histories.clear();
+	for (const pane of livePanes.values()) {
+		if (pane.em) {
+			pane.em.dispose();
+			pane.em = null;
+		}
+	}
+
+	panes.length = 0;
+	livePanes.clear();
+	outBody.replaceChildren();
 	activeSource = 'all';
 	sources = ['git', 'cmd', ...serverEntries.map((entry) => entry.name).reverse()];
-	replay();
 	renderFilters();
 }
 
-window.addEventListener('resize', () => {
-	fitAddon.fit();
-	if (running) {
-		send({ type: 'term-resize', cols: term.cols, rows: term.rows });
+function syncPtySize() {
+	const pane = livePanes.get('cmd');
+	if (pane && pane.em) {
+		send({ type: 'term-resize', cols: pane.em.cols, rows: pane.em.rows });
 	}
-});
-
-renderFilters();
-renderPushToggle();
-
-function bufferText() {
-	const buffer = term.buffer.active;
-	const lines = [];
-	for (let i = 0; i < buffer.length; i += 1) {
-		const line = buffer.getLine(i);
-		if (line) {
-			lines.push(line.translateToString(true));
-		}
-	}
-	return lines.join('\n').trimEnd();
 }
 
-const copyButton = document.getElementById('copy-output');
+renderFilters();
+
+setInterval(() => {
+	for (const pane of livePanes.values()) {
+		if (!pane.em) {
+			continue;
+		}
+		const signature = paneSignature(pane);
+		if (signature !== pane.signature) {
+			pane.signature = signature;
+			renderPane(pane);
+		}
+	}
+}, RENDER_INTERVAL);
+
+window.addEventListener('resize', () => {
+	for (const pane of livePanes.values()) {
+		sizeEmulator(pane);
+	}
+	syncPtySize();
+});
+
+if (typeof ResizeObserver !== 'undefined') {
+	new ResizeObserver(() => {
+		for (const pane of livePanes.values()) {
+			sizeEmulator(pane);
+		}
+		syncPtySize();
+	}).observe(outBody);
+}
+	const copyButton = document.getElementById('copy-output');
 
 copyButton.addEventListener('click', () => {
-	const text = term.getSelection() || bufferText();
+	const selection = window.getSelection()?.toString() ?? '';
+	const text = selection || visibleText();
 	if (!text) {
 		return;
 	}
@@ -1625,13 +1905,13 @@ copyButton.addEventListener('click', () => {
 	}, 900);
 });
 
-/* Ctrl+C copies when there's a terminal selection; the strip keeps its cancel binding. */
+/* Ctrl+C copies a text selection; the strip keeps its cancel binding. */
 document.addEventListener('keydown', (event) => {
 	if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'c' || document.activeElement === cmdField) {
 		return;
 	}
 
-	const selection = term.getSelection();
+	const selection = window.getSelection()?.toString() ?? '';
 	if (selection) {
 		event.preventDefault();
 		void navigator.clipboard.writeText(selection);
