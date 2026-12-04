@@ -24,7 +24,22 @@ try {
 	process.exit(1);
 }
 
-child.onData((data) => send({ t: 'data', d: data }));
+let priming = true;
+
+child.onData((data) => {
+	// ConPTY emits a clear-screen preamble before the program's first byte
+	// (mode toggles, ESC[2J, cursor home). Swallow it, or every run wipes
+	// everything printed before it.
+	if (priming) {
+		data = data.replace(/^(\u001b\[[0-9;?]*[A-Za-z])+/, '');
+		if (!data) {
+			return;
+		}
+		priming = false;
+	}
+
+	send({ t: 'data', d: data });
+});
 child.onExit((event) => {
 	send({ t: 'exit', c: event.exitCode });
 	// Give stdout a tick to flush before leaving.

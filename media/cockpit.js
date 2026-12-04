@@ -145,7 +145,7 @@ function handleMessage(message) {
 	} else if (message.type === 'run-start') {
 		startRunUi(message.command);
 	} else if (message.type === 'term') {
-		writeSource(message.source || 'cmd', message.data, false);
+		writeSource(message.source || 'cmd', message.data, true);
 	} else if (message.type === 'run-end') {
 		endRunUi(message.code);
 	} else if (message.type === 'run-refused') {
