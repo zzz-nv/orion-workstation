@@ -551,6 +551,38 @@ function scheduleSave() {
 	saveTimer = setTimeout(flushSave, 400);
 }
 
+/** Serialise the editor. An untouched note is saved empty instead of Quill's
+ *  <p><br></p> placeholder, and trailing blank lines are dropped: the file
+ *  ends at the last visible character. */
+function serializeNote() {
+	if (!quill) {
+		return noteText.innerHTML;
+	}
+
+	if (!isHtmlNote(currentNote)) {
+		return quill.getText().replace(/\n+$/, '');
+	}
+
+	if (quill.getText().trim() === '') {
+		return '';
+	}
+
+	const holder = document.createElement('div');
+	holder.innerHTML = quill.root.innerHTML;
+
+	const hasMedia = (element) => Boolean(element.querySelector('img, video, iframe'));
+	const isBlank = (element) => element.textContent.trim() === '' && !hasMedia(element);
+
+	while (holder.lastElementChild && isBlank(holder.lastElementChild)) {
+		holder.lastElementChild.remove();
+	}
+	while (holder.lastChild && holder.lastChild.nodeType === Node.TEXT_NODE && !holder.lastChild.textContent.trim()) {
+		holder.lastChild.remove();
+	}
+
+	return holder.innerHTML;
+}
+
 function flushSave() {
 	if (!currentNote || loadingNote) {
 		return;
@@ -558,13 +590,7 @@ function flushSave() {
 	clearTimeout(saveTimer);
 	saveTimer = undefined;
 
-	const text = quill
-		? isHtmlNote(currentNote)
-			? quill.root.innerHTML
-			: quill.getText().replace(/\n$/, '')
-		: noteText.innerHTML;
-
-	send({ type: 'note-save', name: currentNote, text });
+	send({ type: 'note-save', name: currentNote, text: serializeNote() });
 }
 
 function updateToolState() {
