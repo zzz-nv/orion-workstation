@@ -378,6 +378,7 @@ const noteTools = document.getElementById('note-tools');
 const noteEmpty = document.getElementById('note-empty');
 const noteEmptyNew = document.getElementById('note-empty-new');
 const noteSize = document.getElementById('note-size');
+const NOTE_LIMIT = 15;
 
 const QuillCtor = window.Quill && (window.Quill.default || window.Quill);
 
@@ -442,6 +443,11 @@ function renderNotes(list) {
 			return row;
 		})
 	);
+
+	// Keep the rail usable: stop offering new notes once the list is full.
+	const full = list.length >= NOTE_LIMIT;
+	noteNew.disabled = full;
+	noteEmptyNew.disabled = full;
 
 	if (!currentNote && list.length > 0) {
 		openNote(list[0].name);

@@ -13,6 +13,7 @@ import { resolveThemeSurfaces } from './theme';
 
 let server: OrionServer | undefined;
 const COCKPIT_PORT = 47110;
+const NOTE_LIMIT = 15;
 const TOKEN_KEY = 'orion.token';
 
 function cockpitToken(context: vscode.ExtensionContext): string {
@@ -482,6 +483,9 @@ function handleMessage(message: unknown) {
 			return;
 		}
 		ensureExcluded(folder);
+		if (listNotes(folder).length >= NOTE_LIMIT) {
+			return;
+		}
 		const created = createNote(folder);
 		pushNotes();
 		if (created) {
