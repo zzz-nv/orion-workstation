@@ -170,11 +170,7 @@ function handleMessage(message) {
 		}
 	} else if (message.type === 'note-deleted') {
 		if (currentNote === message.name) {
-			currentNote = '';
-			noteName.value = '';
-			noteText.innerHTML = '';
-			setEditorEnabled(false);
-			updateEmptyState();
+			clearEditor();
 		}
 	} else if (message.type === 'push-done') {
 		// A commit with auto push also triggers push-done; keep the button locked
@@ -371,6 +367,8 @@ function renderBranches(list) {
 
 /* ---------- notes ---------- */
 
+/* ---------- notes ---------- */
+
 const noteList = document.getElementById('note-list');
 const noteName = document.getElementById('note-name');
 const noteText = document.getElementById('note-text');
@@ -379,17 +377,34 @@ const noteDelete = document.getElementById('note-delete');
 const noteTools = document.getElementById('note-tools');
 const noteEmpty = document.getElementById('note-empty');
 const noteEmptyNew = document.getElementById('note-empty-new');
+const noteSize = document.getElementById('note-size');
+
+const QuillCtor = window.Quill && (window.Quill.default || window.Quill);
+
+// Text size is an inline character property, so it can differ inside one line.
+// Sizes are inline styles rather than classes, and scale with the UI.
+if (QuillCtor) {
+	const SizeStyle = QuillCtor.import('attributors/style/size');
+	SizeStyle.whitelist = ['0.85em', '1em', '1.15em', '1.35em', '1.6em', '2em'];
+	QuillCtor.register(SizeStyle, true);
+}
+
+// One editor instance for the life of the page. Quill owns selection, blocks
+// and typing; we only load, save and drive its formatting API.
+const quill = QuillCtor
+	? new QuillCtor(noteText, {
+			theme: 'snow',
+			modules: { toolbar: false },
+			formats: ['header', 'color', 'bold', 'italic', 'underline', 'size'],
+			readOnly: true,
+		})
+	: null;
 
 let currentNote = '';
 let saveTimer = undefined;
-
-function updateEmptyState() {
-	const empty = !currentNote;
-	noteEmpty.hidden = !empty;
-	document.querySelector('.notes-body').hidden = empty;
-}
-
-noteEmptyNew.addEventListener('click', () => send({ type: 'note-create' }));
+let loadingNote = false;
+let armedSize = '1em';
+let armedColor = null;
 
 function isHtmlNote(name) {
 	return /\.html$/i.test(name);
@@ -399,14 +414,22 @@ function baseName(name) {
 	return name.replace(/\.(md|html)$/i, '');
 }
 
-function setEditorEnabled(enabled) {
-	noteText.setAttribute('contenteditable', enabled ? 'true' : 'false');
-	noteName.disabled = !enabled;
-	noteDelete.disabled = !enabled;
-	noteTools.classList.toggle('is-disabled', !enabled);
+function updateEmptyState() {
+	const empty = !currentNote;
+	noteEmpty.hidden = !empty;
+	document.querySelector('.notes-body').hidden = empty;
 }
 
-setEditorEnabled(false);
+function setReadOnly(readOnly) {
+	if (quill) {
+		quill.enable(!readOnly);
+	}
+	noteName.disabled = readOnly;
+	noteDelete.disabled = readOnly;
+	noteTools.classList.toggle('is-disabled', readOnly);
+}
+
+noteEmptyNew.addEventListener('click', () => send({ type: 'note-create' }));
 
 function renderNotes(list) {
 	noteList.replaceChildren(
@@ -422,9 +445,10 @@ function renderNotes(list) {
 
 	if (!currentNote && list.length > 0) {
 		openNote(list[0].name);
+		return;
 	}
 
-	if (list.length === 0) {
+	if (!currentNote) {
 		updateEmptyState();
 	}
 }
@@ -440,21 +464,37 @@ function openNote(name) {
 function showNote(name, text) {
 	currentNote = name;
 	noteName.value = baseName(name);
+	loadingNote = true;
 
-	if (isHtmlNote(name)) {
-		noteText.innerHTML = text;
-	} else {
-		noteText.textContent = '';
-		for (const line of text.split(/\r?\n/)) {
-			const row = document.createElement('div');
-			row.textContent = line || '\u00a0';
-			noteText.append(row);
+	if (quill) {
+		quill.setContents([]);
+		if (isHtmlNote(name)) {
+			if (text && text.trim()) {
+				quill.clipboard.dangerouslyPasteHTML(text);
+			}
+		} else {
+			quill.setText(text || '');
 		}
+	} else {
+		noteText.textContent = text || '';
 	}
 
-	setEditorEnabled(true);
-	markEmptyBlocks();
+	loadingNote = false;
+	setReadOnly(false);
+	updateToolState();
 	markActiveNote();
+	updateEmptyState();
+}
+
+function clearEditor() {
+	currentNote = '';
+	noteName.value = '';
+	if (quill) {
+		quill.setContents([]);
+	} else {
+		noteText.textContent = '';
+	}
+	setReadOnly(true);
 	updateEmptyState();
 }
 
@@ -465,7 +505,7 @@ function markActiveNote() {
 }
 
 function scheduleSave() {
-	if (!currentNote) {
+	if (!currentNote || loadingNote) {
 		return;
 	}
 	clearTimeout(saveTimer);
@@ -473,21 +513,85 @@ function scheduleSave() {
 }
 
 function flushSave() {
-	if (!currentNote) {
+	if (!currentNote || loadingNote) {
 		return;
 	}
 	clearTimeout(saveTimer);
 	saveTimer = undefined;
 
-	const text = isHtmlNote(currentNote) ? noteText.innerHTML : noteText.innerText;
+	const text = quill
+		? isHtmlNote(currentNote)
+			? quill.root.innerHTML
+			: quill.getText().replace(/\n$/, '')
+		: noteText.innerHTML;
+
 	send({ type: 'note-save', name: currentNote, text });
 }
 
-noteText.addEventListener('input', () => {
-	markEmptyBlocks();
-	scheduleSave();
-});
-noteText.addEventListener('blur', flushSave);
+function updateToolState() {
+	if (!quill || !currentNote) {
+		return;
+	}
+
+	const activeColor = armedColor || '#ccd3dd';
+	for (const dot of noteTools.querySelectorAll('.color-dot')) {
+		dot.classList.toggle('is-active', dot.dataset.color === activeColor);
+	}
+
+	// The size box shows what was chosen, not what the caret happens to sit in.
+	noteSize.value = armedSize;
+}
+
+if (quill) {
+	quill.on('text-change', scheduleSave);
+	quill.on('selection-change', () => updateToolState());
+	quill.root.addEventListener('blur', flushSave);
+
+	for (const dot of noteTools.querySelectorAll('.color-dot')) {
+		dot.addEventListener('mousedown', (event) => event.preventDefault());
+		dot.addEventListener('click', () => {
+			armedColor = dot.dataset.color;
+			quill.format('color', armedColor);
+			updateToolState();
+		});
+	}
+
+	noteSize.addEventListener('change', () => {
+		armedSize = noteSize.value || '1em';
+		quill.focus();
+		quill.format('size', armedSize);
+		updateToolState();
+	});
+
+	// Typing always uses the chosen size, even inside text that is another size.
+	// The browser normally inherits the format of the character before the caret;
+	// we override the cursor format before the character is inserted.
+	quill.root.addEventListener('keydown', (event) => {
+		if (!quill || event.ctrlKey || event.metaKey || event.altKey) {
+			return;
+		}
+
+		const range = quill.getSelection();
+		if (!range || range.length > 0) {
+			return;
+		}
+
+		if (event.key === 'Enter') {
+			requestAnimationFrame(() => {
+				quill.format('size', armedSize);
+				quill.format('color', armedColor || false);
+			});
+			return;
+		}
+
+		if (event.key.length === 1) {
+			quill.format('size', armedSize);
+			quill.format('color', armedColor || false);
+		}
+	});
+} else {
+	noteTools.classList.add('is-disabled');
+}
 
 noteName.addEventListener('blur', () => {
 	if (!currentNote) {
@@ -499,6 +603,7 @@ noteName.addEventListener('blur', () => {
 		noteName.value = current;
 		return;
 	}
+	flushSave();
 	send({ type: 'note-rename', from: currentNote, name: next });
 });
 
@@ -517,12 +622,13 @@ noteDelete.addEventListener('click', async () => {
 	if (!currentNote) {
 		return;
 	}
-	const ok = await confirmAction('Delete ' + currentNote + '? This cannot be undone.', 'Delete');
+	const ok = await confirmAction('Delete ' + baseName(currentNote) + '? This cannot be undone.', 'Delete');
 	if (ok) {
 		send({ type: 'note-delete', name: currentNote });
 	}
 });
 
+setReadOnly(true);
 /* ---------- modal ---------- */
 
 const modal = document.getElementById('modal');
@@ -1013,256 +1119,6 @@ cmdField.addEventListener('keydown', (event) => {	if (running) {
 		if (command) {
 			send({ type: 'run', command });
 		}
-	}
-});
-
-/* ---------- note formatting ---------- */
-
-const DEFAULT_TEXT = '#ccd3dd';
-
-let stickyColor = DEFAULT_TEXT;
-let savedRange = null;
-
-function restoreSelection() {
-	if (!savedRange) {
-		return false;
-	}
-	const selection = window.getSelection();
-	if (!selection) {
-		return false;
-	}
-	selection.removeAllRanges();
-	selection.addRange(savedRange);
-	return true;
-}
-
-document.addEventListener('selectionchange', () => {
-	const selection = window.getSelection();
-	if (!selection || selection.rangeCount === 0) {
-		return;
-	}
-	const range = selection.getRangeAt(0);
-	if (noteText.contains(range.commonAncestorContainer)) {
-		savedRange = range.cloneRange();
-	}
-});
-
-function applyCommand(command, value) {
-	if (!currentNote) {
-		return;
-	}
-	noteText.focus();
-	restoreSelection();
-	document.execCommand('styleWithCSS', false, true);
-	document.execCommand(command, false, value);
-	scheduleSave();
-	updateToolState();
-}
-
-/* ---------- block formatting ----------
- * execCommand('formatBlock') and queryCommandValue('formatBlock') are
- * unreliable in Chromium: selections are applied partially and the reported
- * tag is often wrong. We change the block elements ourselves instead.
- */
-
-function blockOf(node) {
-	let el = node.nodeType === Node.TEXT_NODE ? node.parentElement : node;
-	while (el && el !== noteText && el.parentElement !== noteText) {
-		el = el.parentElement;
-	}
-	return el && el !== noteText ? el : null;
-}
-
-function blocksInRange(range) {
-	const blocks = [];
-
-	if (range.collapsed) {
-		const block = blockOf(range.startContainer);
-		if (block) {
-			blocks.push(block);
-		}
-		return blocks;
-	}
-
-	for (const child of noteText.children) {
-		if (range.intersectsNode(child)) {
-			blocks.push(child);
-		}
-	}
-
-	return blocks;
-}
-
-function offsetOf(node, offset) {
-	const probe = document.createRange();
-	probe.selectNodeContents(noteText);
-	probe.setEnd(node, offset);
-	return probe.toString().length;
-}
-
-function pointAt(abs) {
-	const walker = document.createTreeWalker(noteText, NodeFilter.SHOW_TEXT);
-	let total = 0;
-	let last = null;
-	let node = walker.nextNode();
-
-	while (node) {
-		const length = node.textContent.length;
-		if (abs <= total + length) {
-			return { node, offset: abs - total };
-		}
-		total += length;
-		last = node;
-		node = walker.nextNode();
-	}
-
-	return last ? { node: last, offset: last.textContent.length } : { node: noteText, offset: 0 };
-}
-
-function markEmptyBlocks() {
-	for (const block of noteText.children) {
-		block.classList.toggle('is-empty-block', block.textContent.trim() === '');
-	}
-}
-
-function applyBlock(tag) {
-	if (!currentNote) {
-		return;
-	}
-
-	noteText.focus();
-	restoreSelection();
-
-	const selection = window.getSelection();
-	if (!selection || selection.rangeCount === 0) {
-		return;
-	}
-
-	const range = selection.getRangeAt(0);
-	const blocks = blocksInRange(range);
-	if (blocks.length === 0) {
-		return;
-	}
-
-	const start = offsetOf(range.startContainer, range.startOffset);
-	const end = offsetOf(range.endContainer, range.endOffset);
-
-	const converted = [];
-
-	for (const block of blocks) {
-		if (block.tagName.toLowerCase() === tag) {
-			converted.push(block);
-			continue;
-		}
-		const next = document.createElement(tag);
-		while (block.firstChild) {
-			next.append(block.firstChild);
-		}
-		block.replaceWith(next);
-		converted.push(next);
-	}
-
-	if (converted.length === 1 && converted[0].textContent.trim() === '') {
-		const caret = document.createRange();
-		caret.setStart(converted[0], 0);
-		caret.setEnd(converted[0], 0);
-		selection.removeAllRanges();
-		selection.addRange(caret);
-	} else {
-		const a = pointAt(start);
-		const b = pointAt(end);
-		const restored = document.createRange();
-		restored.setStart(a.node, a.offset);
-		restored.setEnd(b.node, b.offset);
-		selection.removeAllRanges();
-		selection.addRange(restored);
-	}
-
-	markEmptyBlocks();
-	scheduleSave();
-	updateToolState();
-}
-
-function currentBlockTag() {
-	if (!currentNote) {
-		return 'p';
-	}
-	const selection = window.getSelection();
-	if (!selection || selection.rangeCount === 0) {
-		return 'p';
-	}
-	const block = blockOf(selection.getRangeAt(0).startContainer);
-	if (!block) {
-		return 'p';
-	}
-	const tag = block.tagName.toLowerCase();
-	return ['h1', 'h2', 'h3'].includes(tag) ? tag : 'p';
-}
-
-function rgbOf(hex) {
-	const value = hex.replace('#', '');
-	const r = parseInt(value.slice(0, 2), 16);
-	const g = parseInt(value.slice(2, 4), 16);
-	const b = parseInt(value.slice(4, 6), 16);
-	return `rgb(${r}, ${g}, ${b})`;
-}
-
-function updateToolState() {
-	if (!currentNote) {
-		return;
-	}
-
-	const normalized = currentBlockTag();
-
-	for (const button of noteTools.querySelectorAll('[data-block]')) {
-		button.classList.toggle('is-active', button.dataset.block === normalized);
-	}
-
-	const color = document.queryCommandValue('foreColor');
-	for (const dot of noteTools.querySelectorAll('.color-dot')) {
-		dot.classList.toggle('is-active', rgbOf(dot.dataset.color) === color);
-	}
-}
-
-document.addEventListener('selectionchange', () => {
-	if (document.activeElement === noteText || noteText.contains(document.activeElement)) {
-		updateToolState();
-	}
-});
-
-for (const button of noteTools.querySelectorAll('[data-block]')) {
-	button.addEventListener('mousedown', (event) => event.preventDefault());
-	button.addEventListener('click', () => applyBlock(button.dataset.block));
-}
-
-for (const dot of noteTools.querySelectorAll('.color-dot')) {
-	dot.addEventListener('mousedown', (event) => event.preventDefault());
-	dot.addEventListener('click', () => {
-		stickyColor = rgbOf(dot.dataset.color);
-		applyCommand('foreColor', dot.dataset.color);
-	});
-}
-
-// New lines keep the last chosen text colour.
-noteText.addEventListener('keydown', (event) => {
-	if (event.key !== 'Enter' || event.shiftKey) {
-		return;
-	}
-
-	const color = stickyColor;
-	requestAnimationFrame(() => {
-		document.execCommand('styleWithCSS', false, true);
-		if (color && color !== rgbOf(DEFAULT_TEXT)) {
-			document.execCommand('foreColor', false, color);
-		}
-	});
-});
-
-noteText.addEventListener('paste', (event) => {
-	event.preventDefault();
-	const text = event.clipboardData ? event.clipboardData.getData('text/plain') : '';
-	if (text) {
-		document.execCommand('insertText', false, text);
 	}
 });
 

@@ -1152,12 +1152,28 @@ button {
 	flex: 1 1 auto;
 	min-height: 0;
 	overflow-y: auto;
-	padding: 1em 1.4em 0.9em;
+	padding: 0;
 	line-height: 1.75;
 	font-family: inherit;
 	font-size: 1em;
 	color: var(--text);
 	outline: none;
+}
+
+/* Quill owns the inner editor; align it with our panel instead of its defaults. */
+.note-text .ql-editor {
+	padding: 1em 1.4em 0.9em;
+	height: auto;
+	min-height: 100%;
+	overflow: visible;
+	line-height: 1.75;
+	font-family: inherit;
+	font-size: 1em;
+	color: var(--text);
+}
+
+.note-text .ql-editor p {
+	margin: 0 0 0.15em;
 }
 
 .note-text h1 {
@@ -1219,6 +1235,28 @@ button {
 	color: var(--text);
 	background: var(--raised);
 	border-color: #3a4552;
+}
+
+.tool-size {
+	height: 1.9em;
+	padding: 0 0.35em;
+	background: none;
+	border: 1px solid var(--line);
+	border-radius: 5px;
+	color: var(--dim);
+	font-size: 0.78em;
+	font-family: inherit;
+	outline: none;
+}
+
+.tool-size:hover {
+	color: var(--text);
+	border-color: #2f3946;
+}
+
+.tool-size option {
+	background: var(--panel);
+	color: var(--text);
 }
 
 .color-dot {

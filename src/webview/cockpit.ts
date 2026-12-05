@@ -4,6 +4,8 @@ export interface CockpitHtmlOptions {
 	xtermScriptHref: string;
 	headlessScriptHref: string;
 	shimScriptHref: string;
+	quillStyleHref: string;
+	quillScriptHref: string;
 	iconHref: string;
 	scriptHref: string;
 	token: string;
@@ -17,6 +19,7 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; script-src 'self';" />
 <meta name="orion-token" content="${options.token}" />
 <link href="${options.xtermStyleHref}" rel="stylesheet" />
+<link href="${options.quillStyleHref}" rel="stylesheet" />
 <link href="${options.styleHref}" rel="stylesheet" />
 <link rel="icon" href="${options.iconHref}" />
 <title>Orion</title>
@@ -92,10 +95,14 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 			<span class="zone-title">Notes</span>
 			<span class="head-spacer"></span>
 			<div class="note-tools" id="note-tools">
-				<button class="tool-btn" data-block="p" type="button">Body</button>
-				<button class="tool-btn" data-block="h1" type="button">H1</button>
-				<button class="tool-btn" data-block="h2" type="button">H2</button>
-				<button class="tool-btn" data-block="h3" type="button">H3</button>
+				<select class="tool-size" id="note-size" type="button" title="Text size">
+					<option value="1em">Normal</option>
+					<option value="0.85em">Small</option>
+					<option value="1.15em">Large</option>
+					<option value="1.35em">Larger</option>
+					<option value="1.6em">Huge</option>
+					<option value="2em">Massive</option>
+				</select>
 				<span class="tool-sep"></span>
 				<button class="color-dot" data-color="#ccd3dd" style="--dot: #ccd3dd" title="Default"></button>
 				<button class="color-dot" data-color="#7aa2f7" style="--dot: #7aa2f7" title="Blue"></button>
@@ -112,7 +119,7 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 				<div class="note-head">
 					<input class="note-name" id="note-name" type="text" spellcheck="false" autocomplete="off" />
 				</div>
-				<div class="note-text" id="note-text" contenteditable="true" spellcheck="false"></div>
+				<div class="note-text" id="note-text" spellcheck="false"></div>
 			</div>
 		</div>
 		<div class="note-empty" id="note-empty" hidden>
@@ -238,6 +245,7 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 </div>
 
 <script src="${options.xtermScriptHref}"></script>
+<script src="${options.quillScriptHref}"></script>
 <script src="${options.shimScriptHref}"></script>
 <script src="${options.headlessScriptHref}"></script>
 <script src="${options.scriptHref}" defer></script>
