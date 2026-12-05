@@ -4,6 +4,26 @@ import * as vscode from 'vscode';
 
 const exec = promisify(execFile);
 
+/** git output is decoded here: the extension host's string decoder is broken
+ *  in some VS Code builds, so child_process must never do the decoding. */
+function execGit(cwd: string, args: string[]): Promise<{ stdout: Buffer; stderr: Buffer }> {
+	return new Promise((resolve, reject) => {
+		execFile(
+			'git',
+			args,
+			{ cwd, windowsHide: true, env: gitEnv, encoding: 'buffer' },
+			(error, stdout, stderr) => {
+				if (error) {
+					(error as { stderr?: string }).stderr = Buffer.from(stderr ?? '').toString('utf8');
+					reject(error);
+					return;
+				}
+				resolve({ stdout: Buffer.from(stdout ?? ''), stderr: Buffer.from(stderr ?? '') });
+			}
+		);
+	});
+}
+
 /** Network commands must fail instead of waiting on a terminal credential prompt. */
 const gitEnv = { ...process.env, GIT_TERMINAL_PROMPT: '0' };
 
@@ -116,7 +136,7 @@ export async function getGitApi(): Promise<GitAPI | undefined> {
 }
 
 function runGit(cwd: string, args: string[]): Promise<void> {
-	return exec('git', args, { cwd, windowsHide: true, env: gitEnv }).then(() => undefined);
+	return execGit(cwd, args).then(() => undefined);
 }
 
 export async function stageFile(root: string, relativePath: string): Promise<void> {
@@ -139,8 +159,8 @@ export interface BranchInfo {
 }
 
 async function gitOut(cwd: string, args: string[]): Promise<string> {
-	const { stdout } = await exec('git', args, { cwd, windowsHide: true, env: gitEnv });
-	return stdout;
+	const { stdout } = await execGit(cwd, args);
+	return stdout.toString('utf8');
 }
 
 export async function fetchRemote(root: string): Promise<void> {
@@ -240,12 +260,10 @@ export interface CommitInfo {
 }
 
 export async function readLog(root: string, count: number): Promise<CommitInfo[]> {
-	const { stdout } = await exec('git', ['log', `-n${Math.max(1, count)}`, '--pretty=%h%x1f%ar%x1f%s'], {
-		cwd: root,
-		windowsHide: true,
-	});
+	const { stdout } = await execGit(root, ['log', `-n${Math.max(1, count)}`, '--pretty=%h%x1f%ar%x1f%s']);
 
 	return stdout
+		.toString('utf8')
 		.split(/\r?\n/)
 		.filter((line) => line.trim().length > 0)
 		.map((line) => {
@@ -255,24 +273,20 @@ export async function readLog(root: string, count: number): Promise<CommitInfo[]
 }
 
 export async function commitFileList(root: string): Promise<string[]> {
-	const { stdout } = await exec('git', ['show', '--name-status', '--format=', '--find-renames', 'HEAD'], {
-		cwd: root,
-		windowsHide: true,
-	});
+	const { stdout } = await execGit(root, ['show', '--name-status', '--format=', '--find-renames', 'HEAD']);
 
 	return stdout
+		.toString('utf8')
 		.split(/\r?\n/)
 		.map((line) => line.replace(/\t/g, '  ').trimEnd())
 		.filter((line) => line.length > 0);
 }
 
 export async function recentCommits(root: string, count: number): Promise<string[]> {
-	const { stdout } = await exec('git', ['log', `-n${Math.max(1, count)}`, '--pretty=%h %s'], {
-		cwd: root,
-		windowsHide: true,
-	});
+	const { stdout } = await execGit(root, ['log', `-n${Math.max(1, count)}`, '--pretty=%h %s']);
 
 	return stdout
+		.toString('utf8')
 		.split(/\r?\n/)
 		.map((line) => line.trim())
 		.filter((line) => line.length > 0);
@@ -303,11 +317,13 @@ export async function pushChanges(root: string, branch: string, setUpstream: boo
 }
 
 export async function commitCount(root: string): Promise<number> {
-	const { stdout } = await exec('git', ['rev-list', '--count', 'HEAD'], { cwd: root, windowsHide: true });
-	return Number.parseInt(stdout.trim(), 10) || 0;
+	const { stdout } = await execGit(root, ['rev-list', '--count', 'HEAD']);
+	return Number.parseInt(stdout.toString('utf8').trim(), 10) || 0;
 }
 
 export async function shortHead(root: string): Promise<string> {
-	const { stdout } = await exec('git', ['rev-parse', '--short', 'HEAD'], { cwd: root, windowsHide: true });
-	return stdout.trim();
+	const { stdout } = await execGit(root, ['rev-parse', '--short', 'HEAD']);
+	return stdout.toString('utf8').trim();
 }
+
+
