@@ -49,7 +49,7 @@ export function listNotes(folder: string): NoteInfo[] {
 				name: entry.name,
 				modified: fs.statSync(path.join(dir, entry.name)).mtimeMs,
 			}))
-			.sort((a, b) => b.modified - a.modified);
+			.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
 	} catch {
 		return [];
 	}
