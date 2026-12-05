@@ -459,9 +459,14 @@ function renderNotes(list) {
 	}
 }
 
+const scrollPositions = new Map();
+
 function openNote(name) {
 	if (name === currentNote) {
 		return;
+	}
+	if (currentNote) {
+		scrollPositions.set(currentNote, noteText.scrollTop);
 	}
 	flushSave();
 	send({ type: 'note-open', name });
@@ -490,9 +495,18 @@ function showNote(name, text) {
 	updateToolState();
 	markActiveNote();
 	updateEmptyState();
+
+	// Restore where this note was scrolled to, once the content has laid out.
+	const top = scrollPositions.get(name) || 0;
+	requestAnimationFrame(() => {
+		noteText.scrollTop = top;
+	});
 }
 
 function clearEditor() {
+	if (currentNote) {
+		scrollPositions.delete(currentNote);
+	}
 	currentNote = '';
 	noteName.value = '';
 	if (quill) {
