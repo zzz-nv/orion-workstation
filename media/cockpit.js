@@ -170,7 +170,8 @@ function handleMessage(message) {
 		}
 	} else if (message.type === 'note-deleted') {
 		if (currentNote === message.name) {
-			clearEditor();
+			clearEditor(false);
+			deferEmptyState();
 		}
 	} else if (message.type === 'push-done') {
 		// A commit with auto push also triggers push-done; keep the button locked
@@ -503,7 +504,7 @@ function showNote(name, text) {
 	});
 }
 
-function clearEditor() {
+function clearEditor(showEmpty = true) {
 	if (currentNote) {
 		scrollPositions.delete(currentNote);
 	}
@@ -514,8 +515,26 @@ function clearEditor() {
 	} else {
 		noteText.textContent = '';
 	}
-	setReadOnly(true);
-	updateEmptyState();
+	if (showEmpty) {
+		// Only the "no notes at all" case needs the controls disabled; toggling
+		// them for a delete that will immediately open another note just flickers.
+		setReadOnly(true);
+		updateEmptyState();
+	}
+}
+
+/** Deleting a note also triggers a fresh list that may open another note.
+ *  Wait a beat before claiming there are no notes, so the empty state does
+ *  not flash in between. */
+let emptyStateTimer = undefined;
+
+function deferEmptyState() {
+	clearTimeout(emptyStateTimer);
+	emptyStateTimer = setTimeout(() => {
+		if (!currentNote) {
+			updateEmptyState();
+		}
+	}, 200);
 }
 
 function markActiveNote() {
