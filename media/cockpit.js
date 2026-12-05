@@ -222,6 +222,12 @@ function renderGit(state) {
 
 	el.branch.textContent = state.branch || 'no repo';
 	el.track.hidden = !state.branch;
+
+	// The branch list only changes when the branch does, so refresh it then.
+	if (state.branch && state.branch !== lastBranchName) {
+		lastBranchName = state.branch;
+		send({ type: 'branches' });
+	}
 	el.trackAhead.textContent = '\u2191' + state.ahead;
 	el.trackAhead.classList.toggle('has', state.ahead > 0);
 	el.trackBehind.textContent = '\u2193' + state.behind;
@@ -298,13 +304,26 @@ const branchButton = document.getElementById('branch');
 const branchPop = document.getElementById('branch-pop');
 const branchList = document.getElementById('branch-list');
 let branchesOpen = false;
+let branchCache = [];
+let lastBranchName = '';
+
+function renderBranchLoading() {
+	const row = document.createElement('div');
+	row.className = 'branch-row is-loading';
+	row.textContent = 'loading\u2026';
+	branchList.replaceChildren(row);
+}
 
 function setBranchesOpen(open) {
 	branchesOpen = open;
 	branchPop.hidden = !open;
 	branchButton.classList.toggle('is-open', open);
 	if (open) {
-		branchList.replaceChildren();
+		if (branchCache.length > 0) {
+			renderBranches(branchCache);
+		} else {
+			renderBranchLoading();
+		}
 		send({ type: 'branches' });
 	}
 }
@@ -331,6 +350,7 @@ document.addEventListener('keydown', (event) => {
 });
 
 function renderBranches(list) {
+	branchCache = list;
 	branchList.replaceChildren(
 		...list.map((branch) => {
 			const row = document.createElement('button');

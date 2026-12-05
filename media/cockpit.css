@@ -342,6 +342,16 @@ button {
 	color: var(--text);
 }
 
+.branch-row.is-loading {
+	color: var(--faint);
+	cursor: default;
+}
+
+.branch-row.is-loading:hover {
+	background: none;
+	color: var(--faint);
+}
+
 .branch-row.is-current {
 	color: var(--text);
 	box-shadow: inset 2px 0 0 var(--accent);
