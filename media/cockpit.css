@@ -1243,6 +1243,12 @@ button {
 	margin: 0 0 0.15em;
 }
 
+/* An empty heading should not reserve its margins before anything is typed. */
+.note-text .is-empty-block {
+	margin-top: 0;
+	margin-bottom: 0;
+}
+
 /* ---------- output ---------- */
 
 .filters {

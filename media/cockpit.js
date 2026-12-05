@@ -453,6 +453,7 @@ function showNote(name, text) {
 	}
 
 	setEditorEnabled(true);
+	markEmptyBlocks();
 	markActiveNote();
 	updateEmptyState();
 }
@@ -482,7 +483,10 @@ function flushSave() {
 	send({ type: 'note-save', name: currentNote, text });
 }
 
-noteText.addEventListener('input', scheduleSave);
+noteText.addEventListener('input', () => {
+	markEmptyBlocks();
+	scheduleSave();
+});
 noteText.addEventListener('blur', flushSave);
 
 noteName.addEventListener('blur', () => {
@@ -1055,6 +1059,146 @@ function applyCommand(command, value) {
 	updateToolState();
 }
 
+/* ---------- block formatting ----------
+ * execCommand('formatBlock') and queryCommandValue('formatBlock') are
+ * unreliable in Chromium: selections are applied partially and the reported
+ * tag is often wrong. We change the block elements ourselves instead.
+ */
+
+function blockOf(node) {
+	let el = node.nodeType === Node.TEXT_NODE ? node.parentElement : node;
+	while (el && el !== noteText && el.parentElement !== noteText) {
+		el = el.parentElement;
+	}
+	return el && el !== noteText ? el : null;
+}
+
+function blocksInRange(range) {
+	const blocks = [];
+
+	if (range.collapsed) {
+		const block = blockOf(range.startContainer);
+		if (block) {
+			blocks.push(block);
+		}
+		return blocks;
+	}
+
+	for (const child of noteText.children) {
+		if (range.intersectsNode(child)) {
+			blocks.push(child);
+		}
+	}
+
+	return blocks;
+}
+
+function offsetOf(node, offset) {
+	const probe = document.createRange();
+	probe.selectNodeContents(noteText);
+	probe.setEnd(node, offset);
+	return probe.toString().length;
+}
+
+function pointAt(abs) {
+	const walker = document.createTreeWalker(noteText, NodeFilter.SHOW_TEXT);
+	let total = 0;
+	let last = null;
+	let node = walker.nextNode();
+
+	while (node) {
+		const length = node.textContent.length;
+		if (abs <= total + length) {
+			return { node, offset: abs - total };
+		}
+		total += length;
+		last = node;
+		node = walker.nextNode();
+	}
+
+	return last ? { node: last, offset: last.textContent.length } : { node: noteText, offset: 0 };
+}
+
+function markEmptyBlocks() {
+	for (const block of noteText.children) {
+		block.classList.toggle('is-empty-block', block.textContent.trim() === '');
+	}
+}
+
+function applyBlock(tag) {
+	if (!currentNote) {
+		return;
+	}
+
+	noteText.focus();
+	restoreSelection();
+
+	const selection = window.getSelection();
+	if (!selection || selection.rangeCount === 0) {
+		return;
+	}
+
+	const range = selection.getRangeAt(0);
+	const blocks = blocksInRange(range);
+	if (blocks.length === 0) {
+		return;
+	}
+
+	const start = offsetOf(range.startContainer, range.startOffset);
+	const end = offsetOf(range.endContainer, range.endOffset);
+
+	const converted = [];
+
+	for (const block of blocks) {
+		if (block.tagName.toLowerCase() === tag) {
+			converted.push(block);
+			continue;
+		}
+		const next = document.createElement(tag);
+		while (block.firstChild) {
+			next.append(block.firstChild);
+		}
+		block.replaceWith(next);
+		converted.push(next);
+	}
+
+	if (converted.length === 1 && converted[0].textContent.trim() === '') {
+		const caret = document.createRange();
+		caret.setStart(converted[0], 0);
+		caret.setEnd(converted[0], 0);
+		selection.removeAllRanges();
+		selection.addRange(caret);
+	} else {
+		const a = pointAt(start);
+		const b = pointAt(end);
+		const restored = document.createRange();
+		restored.setStart(a.node, a.offset);
+		restored.setEnd(b.node, b.offset);
+		selection.removeAllRanges();
+		selection.addRange(restored);
+	}
+
+	markEmptyBlocks();
+	scheduleSave();
+	updateToolState();
+}
+
+function currentBlockTag() {
+	if (!currentNote) {
+		return 'p';
+	}
+	const selection = window.getSelection();
+	if (!selection || selection.rangeCount === 0) {
+		return 'p';
+	}
+	const block = blockOf(selection.getRangeAt(0).startContainer);
+	if (!block) {
+		return 'p';
+	}
+	const tag = block.tagName.toLowerCase();
+	return ['h1', 'h2', 'h3'].includes(tag) ? tag : 'p';
+}
+
 function rgbOf(hex) {
 	const value = hex.replace('#', '');
 	const r = parseInt(value.slice(0, 2), 16);
@@ -1068,8 +1212,7 @@ function updateToolState() {
 		return;
 	}
 
-	const block = (document.queryCommandValue('formatBlock') || 'p').toLowerCase();
-	const normalized = ['h1', 'h2', 'h3'].includes(block) ? block : 'p';
+	const normalized = currentBlockTag();
 
 	for (const button of noteTools.querySelectorAll('[data-block]')) {
 		button.classList.toggle('is-active', button.dataset.block === normalized);
@@ -1089,7 +1232,7 @@ document.addEventListener('selectionchange', () => {
 
 for (const button of noteTools.querySelectorAll('[data-block]')) {
 	button.addEventListener('mousedown', (event) => event.preventDefault());
-	button.addEventListener('click', () => applyCommand('formatBlock', button.dataset.block));
+	button.addEventListener('click', () => applyBlock(button.dataset.block));
 }
 
 for (const dot of noteTools.querySelectorAll('.color-dot')) {
