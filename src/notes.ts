@@ -103,12 +103,13 @@ export function createNote(folder: string): NoteInfo | null {
 	}
 
 	const existing = new Set(listNotes(folder).map((note) => note.name));
-	let index = 1;
-	while (existing.has(`note-${index}.html`)) {
+	let name = 'note.html';
+	let index = 2;
+	while (existing.has(name)) {
+		name = `note${index}.html`;
 		index += 1;
 	}
 
-	const name = `note-${index}.html`;
 	return writeNote(folder, name, '') ? { name, modified: Date.now() } : null;
 }
 
