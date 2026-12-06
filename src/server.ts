@@ -39,8 +39,6 @@ export function startServer(
 			res.end(
 				getCockpitHtml({
 					styleHref: `/cockpit.css?token=${token}`,
-					xtermStyleHref: `/vendor/xterm.css?token=${token}`,
-					xtermScriptHref: `/vendor/xterm.js?token=${token}`,
 					headlessScriptHref: `/vendor/xterm-headless.js?token=${token}`,
 					shimScriptHref: `/vendor/shim.js?token=${token}`,
 					quillStyleHref: `/vendor/quill.css?token=${token}`,
@@ -55,8 +53,6 @@ export function startServer(
 
 		const file = pathname === '/cockpit.css' ? 'cockpit.css'
 			: pathname === '/cockpit.js' ? 'cockpit.js'
-			: pathname === '/vendor/xterm.js' ? 'vendor/xterm.js'
-			: pathname === '/vendor/xterm.css' ? 'vendor/xterm.css'
 			: pathname === '/vendor/xterm-headless.js' ? 'vendor/xterm-headless.js'
 			: pathname === '/vendor/shim.js' ? 'vendor/shim.js'
 			: pathname === '/vendor/quill.js' ? 'vendor/quill.js'

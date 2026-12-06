@@ -1,7 +1,5 @@
 export interface CockpitHtmlOptions {
 	styleHref: string;
-	xtermStyleHref: string;
-	xtermScriptHref: string;
 	headlessScriptHref: string;
 	shimScriptHref: string;
 	quillStyleHref: string;
@@ -18,7 +16,6 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 <meta charset="UTF-8" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; script-src 'self';" />
 <meta name="orion-token" content="${options.token}" />
-<link href="${options.xtermStyleHref}" rel="stylesheet" />
 <link href="${options.quillStyleHref}" rel="stylesheet" />
 <link href="${options.styleHref}" rel="stylesheet" />
 <link rel="icon" href="${options.iconHref}" />
@@ -244,7 +241,6 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 	</div>
 </div>
 
-<script src="${options.xtermScriptHref}"></script>
 <script src="${options.quillScriptHref}"></script>
 <script src="${options.shimScriptHref}"></script>
 <script src="${options.headlessScriptHref}"></script>

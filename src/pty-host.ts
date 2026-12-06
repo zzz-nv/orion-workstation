@@ -1,10 +1,22 @@
-import { spawn } from 'node-pty';
+import * as path from 'path';
 
 /**
  * Runs a single command inside a real PTY and speaks newline-delimited JSON
  * over stdio. Lives in its own process because node-pty cannot create a ConPTY
  * inside the VS Code extension host (it hangs).
  */
+
+// The packaged extension carries its own copy of node-pty in pty/ (see
+// scripts/vendor-pty.js); in development it resolves from node_modules.
+function loadPty(): typeof import('node-pty') {
+	try {
+		return require(path.join(__dirname, '..', 'pty')) as typeof import('node-pty');
+	} catch {
+		return require('node-pty') as typeof import('node-pty');
+	}
+}
+
+const pty = loadPty();
 
 const [command, cwd, colsArg, rowsArg] = process.argv.slice(2);
 const cols = Number(colsArg) || 120;
@@ -18,7 +30,7 @@ let child;
 try {
 	// A command *line*, not an argv entry: node-pty escapes argument arrays by
 	// quoting them, and cmd.exe then re-parses and mangles inner quotes.
-	child = spawn('cmd.exe', `/c ${command}`, { cols, rows, cwd, useConpty: true });
+	child = pty.spawn('cmd.exe', `/c ${command}`, { cols, rows, cwd, useConpty: true });
 } catch (error) {
 	send({ t: 'error', d: error instanceof Error ? `${error.name}: ${error.message}` : String(error) });
 	process.exit(1);

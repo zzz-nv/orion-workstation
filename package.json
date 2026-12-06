@@ -2,7 +2,7 @@
   "name": "orion-workstation",
   "displayName": "Orion",
   "description": "The Developer Cockpit.",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "publisher": "zzz-nv",
   "license": "MIT",
   "engines": {
@@ -34,7 +34,8 @@
     ]
   },
   "scripts": {
-    "vscode:prepublish": "npm run compile",
+    "vscode:prepublish": "npm run vendor && npm run compile",
+    "vendor": "node scripts/vendor-pty.js",
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
     "lint": "eslint src"
