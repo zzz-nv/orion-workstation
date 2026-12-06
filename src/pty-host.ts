@@ -26,11 +26,27 @@ function send(message: unknown): void {
 	process.stdout.write(`${JSON.stringify(message)}\n`);
 }
 
+/** The helper itself runs as Node (ELECTRON_RUN_AS_NODE=1, set by pty.ts),
+ *  but that switch must not reach the user's command: a nested Electron app
+ *  would start in Node mode and exit instantly. */
+function childEnv(): NodeJS.ProcessEnv {
+	const env = { ...process.env };
+	delete env.ELECTRON_RUN_AS_NODE;
+	delete env.ELECTRON_NO_ASAR;
+	return env;
+}
+
 let child;
 try {
 	// A command *line*, not an argv entry: node-pty escapes argument arrays by
 	// quoting them, and cmd.exe then re-parses and mangles inner quotes.
-	child = pty.spawn('cmd.exe', `/c ${command}`, { cols, rows, cwd, useConpty: true });
+	child = pty.spawn('cmd.exe', `/c ${command}`, {
+		cols,
+		rows,
+		cwd,
+		useConpty: true,
+		env: childEnv(),
+	});
 } catch (error) {
 	send({ t: 'error', d: error instanceof Error ? `${error.name}: ${error.message}` : String(error) });
 	process.exit(1);
