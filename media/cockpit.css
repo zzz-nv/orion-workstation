@@ -193,8 +193,8 @@ button {
 }
 
 .icon-btn {
-	background: none;
-	border: 1px solid transparent;
+	background: var(--raised);
+	border: 1px solid var(--line);
 	width: 2em;
 	height: 2em;
 	line-height: 1;
@@ -219,7 +219,19 @@ button {
 	pointer-events: none;
 }
 
+.icon-btn.is-start:not(:disabled) {
+	color: var(--green);
+}
+
+.icon-btn.is-stop:not(:disabled) {
+	color: var(--red);
+}
+
 /* ---------- servers ---------- */
+
+.zone-servers .zone-body {
+	padding-top: 0.5em;
+}
 
 .server-row {
 	display: grid;
@@ -227,14 +239,10 @@ button {
 	grid-template-rows: auto auto;
 	row-gap: 0.1em;
 	align-items: center;
+	align-content: center;
 	column-gap: 0.8em;
 	height: 3.6em;
 	padding: 0 1.2em 0 1.4em;
-	cursor: pointer;
-}
-
-.server-row:hover {
-	background: var(--raised);
 }
 
 .server-name {
@@ -278,8 +286,16 @@ button {
 }
 
 .row-actions {
+	grid-column: 3;
+	grid-row: 1 / span 2;
+	align-self: center;
 	display: flex;
+	align-items: center;
 	gap: 0.3em;
+}
+
+.row-actions .is-separated {
+	margin-left: 0.7em;
 }
 
 /* ---------- git ---------- */

@@ -902,10 +902,10 @@ document.addEventListener('click', () => {
 
 customInput.addEventListener('input', setCommandLabel);
 
-function actionButton(glyph, title, disabled, onClick) {
+function actionButton(glyph, title, disabled, onClick, variant) {
 	const button = document.createElement('button');
 	button.type = 'button';
-	button.className = 'icon-btn';
+	button.className = 'icon-btn' + (variant ? ' ' + variant : '');
 	button.textContent = glyph;
 	button.title = title;
 	button.disabled = disabled;
@@ -937,26 +937,30 @@ function buildServerRow(entry) {
 
 	const actions = document.createElement('span');
 	actions.className = 'row-actions';
+	const edit = actionButton('\u270e', 'Edit', false, () => openServerDialog(entry));
+	edit.classList.add('is-separated');
 	actions.append(
-		actionButton('\u25b6', 'Start', entry.status === 'running', () =>
-			send({ type: 'server-start', id: entry.id })
+		actionButton(
+			'\u25b6',
+			'Start',
+			entry.status === 'running',
+			() => send({ type: 'server-start', id: entry.id }),
+			'is-start'
 		),
 		actionButton('\u21bb', 'Restart', entry.status !== 'running', () =>
 			send({ type: 'server-restart', id: entry.id })
 		),
-		actionButton('\u25a0', 'Stop', entry.status !== 'running', () =>
-			send({ type: 'server-stop', id: entry.id })
-		)
+		actionButton(
+			'\u25a0',
+			'Stop',
+			entry.status !== 'running',
+			() => send({ type: 'server-stop', id: entry.id }),
+			'is-stop'
+		),
+		edit
 	);
 
 	row.append(dot, name, actions, command);
-
-	row.addEventListener('click', (event) => {
-		if (event.target.closest('button')) {
-			return;
-		}
-		openServerDialog(entry);
-	});
 
 	return row;
 }
