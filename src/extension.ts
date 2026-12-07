@@ -15,6 +15,9 @@ let server: OrionServer | undefined;
 const COCKPIT_PORT = 47110;
 const NOTE_LIMIT = 15;
 const TOKEN_KEY = 'orion.token';
+/** The five cockpit scale steps, as multiples of VS Code's 13px UI text. */
+const UI_SCALES = [0.85, 1, 1.15, 1.3, 1.45, 1.6, 1.75];
+const DEFAULT_UI_SCALE = 1.3;
 
 function cockpitToken(context: vscode.ExtensionContext): string {
 	const saved = context.globalState.get<string>(TOKEN_KEY);
@@ -182,8 +185,14 @@ function openWindow(url: string) {
 	}).unref();
 }
 
+function readUiScale(): number {
+	const value = vscode.workspace.getConfiguration('orion').get<number>('uiScale', DEFAULT_UI_SCALE);
+	return UI_SCALES.includes(value) ? value : DEFAULT_UI_SCALE;
+}
+
 function pushSettings() {
-	server?.send({ type: 'settings', state: settings?.get() });
+	const state = { ...(settings?.get() ?? { autoPush: false }), uiScale: readUiScale() };
+	server?.send({ type: 'settings', state });
 }
 
 function pushTheme() {
@@ -553,6 +562,14 @@ function handleMessage(message: unknown) {
 			.catch((error) => {
 				console.error('orion: could not save setting', error);
 			});
+		return;
+	}
+
+	if (payload.type === 'set-ui-scale' && typeof payload.value === 'number') {
+		const value = payload.value;
+		if (UI_SCALES.includes(value) && value !== readUiScale()) {
+			void vscode.workspace.getConfiguration('orion').update('uiScale', value, vscode.ConfigurationTarget.Global);
+		}
 		return;
 	}
 
@@ -958,6 +975,9 @@ export function activate(context: vscode.ExtensionContext) {
 		vscode.workspace.onDidChangeConfiguration((event) => {
 			if (event.affectsConfiguration('workbench.colorTheme')) {
 				pushTheme();
+			}
+			if (event.affectsConfiguration('orion.uiScale')) {
+				pushSettings();
 			}
 		})
 	);

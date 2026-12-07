@@ -59,8 +59,10 @@ button {
 	display: grid;
 	gap: 1px;
 	background: var(--line-soft);
-	grid-template-columns: 19em minmax(24em, 1fr) 37em;
-	grid-template-rows: minmax(0, 1fr) 17em 4.8em;
+	/* Tracks are fractions, not em: changing the UI scale must not move the
+	   panel boundaries. These ratios are the base layout. */
+	grid-template-columns: minmax(0, 18fr) minmax(0, 47fr) minmax(0, 35fr);
+	grid-template-rows: minmax(0, 58fr) minmax(0, 34fr) minmax(0, 8fr);
 	grid-template-areas:
 		"servers notes git"
 		"output output output"

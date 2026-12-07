@@ -136,6 +136,7 @@ function handleMessage(message) {
 	} else if (message.type === 'settings') {
 		pushAfterCommit = Boolean(message.state && message.state.autoPush);
 		renderPushToggle();
+		syncUiScale(message.state && message.state.uiScale);
 	} else if (message.type === 'cwd') {
 		cmdRoot.textContent = message.name || '';
 		cmdRoot.title = message.name || '';
@@ -1535,6 +1536,27 @@ document.addEventListener('keydown', (event) => {
 	}
 });
 
+/*
+ * Orion owns the UI scale. Swallow the browser's zoom shortcuts so they cannot
+ * stack on top of it. Ctrl+0 is deliberately left alone: it resets page zoom
+ * to 100%, which is the baseline Orion assumes.
+ */
+document.addEventListener('keydown', (event) => {
+	if (!(event.ctrlKey || event.metaKey) || event.altKey) {
+		return;
+	}
+	const zoomKeys = ['Equal', 'Minus', 'NumpadAdd', 'NumpadSubtract'];
+	if (zoomKeys.includes(event.code) || event.key === '+' || event.key === '=' || event.key === '-' || event.key === '_') {
+		event.preventDefault();
+	}
+}, { capture: true });
+
+document.addEventListener('wheel', (event) => {
+	if (event.ctrlKey) {
+		event.preventDefault();
+	}
+}, { passive: false, capture: true });
+
 /* ---------- output ---------- */
 /* ---------- output ---------- */
 
@@ -1545,30 +1567,122 @@ const RENDER_INTERVAL = 100;
 const EMULATOR_ROWS = 30;
 const EMULATOR_SCROLLBACK = 20000;
 
-const uiFontSize = parseFloat(getComputedStyle(document.documentElement).fontSize) || 13;
-const consoleFontSize = Math.round(uiFontSize * 0.95);
 const consoleFontFamily = getComputedStyle(outBody).fontFamily || 'Consolas, monospace';
-
-outBody.style.fontSize = `${consoleFontSize}px`;
-outBody.style.setProperty('--tag-font', `${Math.round(consoleFontSize * 0.85)}px`);
 
 const HeadlessTerminal = window.exports && window.exports.Terminal;
 
-/** Width of one character in the console font, measured once. */
-const CELL_WIDTH = (() => {
+/**
+ * The console sets its own font size and measures a cell once. Both follow the
+ * root scale, so they are recomputed whenever the scale changes.
+ */
+let consoleFontSize = 0;
+let CELL_WIDTH = 8;
+
+function measureConsoleFont() {
+	const uiFontSize = parseFloat(getComputedStyle(document.documentElement).fontSize) || 13;
+	consoleFontSize = Math.round(uiFontSize * 0.95);
+	outBody.style.fontSize = `${consoleFontSize}px`;
+	outBody.style.setProperty('--tag-font', `${Math.round(consoleFontSize * 0.85)}px`);
+
 	const probe = document.createElement('span');
 	probe.textContent = 'MMMMMMMMMM';
 	probe.style.cssText = `position:absolute;visibility:hidden;white-space:pre;font-family:${consoleFontFamily};font-size:${consoleFontSize}px`;
 	document.body.append(probe);
-	const width = probe.getBoundingClientRect().width / 10 || 8;
+	CELL_WIDTH = probe.getBoundingClientRect().width / 10 || 8;
 	probe.remove();
-	return width;
-})();
+}
 
 let activeSource = 'all';
 let sources = ['git', 'cmd'];
 const panes = [];
 const livePanes = new Map();
+
+/* ---------- ui scale ---------- */
+
+/*
+ * The scale lives in the page, not in a setting, so it can be applied the
+ * moment the document is ready. It is stored per origin in localStorage.
+ */
+const UI_SCALES = [0.85, 1, 1.15, 1.3, 1.45, 1.6, 1.75];
+const UI_BASE_INDEX = 3;
+const UI_SCALE_KEY = 'orion.uiScale';
+const BASE_FONT_PX = 13;
+
+function readUiScale() {
+	try {
+		const saved = Number(localStorage.getItem(UI_SCALE_KEY));
+		return UI_SCALES.includes(saved) ? saved : 1.3;
+	} catch {
+		return 1.3;
+	}
+}
+
+function saveUiScale(value) {
+	try {
+		localStorage.setItem(UI_SCALE_KEY, String(value));
+	} catch {
+		// storage unavailable: the scale still applies for this session
+	}
+}
+
+let currentUiScale = 0;
+
+function applyUiScale(scale) {
+	if (!UI_SCALES.includes(scale)) {
+		return;
+	}
+
+	const offset = UI_SCALES.indexOf(scale) - UI_BASE_INDEX;
+	currentUiScale = scale;
+	document.documentElement.style.fontSize = `${BASE_FONT_PX * scale}px`;
+	document.title = `Orion \u00b7 ${offset === 0 ? 'base' : offset > 0 ? `+${offset}` : offset}`;
+	measureConsoleFont();
+
+	for (const pane of livePanes.values()) {
+		if (pane.em) {
+			sizeEmulator(pane);
+			pane.signature = '';
+			renderPane(pane);
+		}
+	}
+	syncPtySize();
+}
+
+/** The VS Code setting is authoritative once it arrives. */
+function syncUiScale(value) {
+	if (typeof value !== 'number' || !UI_SCALES.includes(value) || value === currentUiScale) {
+		return;
+	}
+	saveUiScale(value);
+	applyUiScale(value);
+}
+
+function stepUiScale(direction) {
+	const index = UI_SCALES.indexOf(currentUiScale);
+	const next = UI_SCALES[Math.min(UI_SCALES.length - 1, Math.max(0, index + direction))];
+	if (next === currentUiScale) {
+		return;
+	}
+	saveUiScale(next);
+	applyUiScale(next);
+	send({ type: 'set-ui-scale', value: next });
+}
+
+/* Ctrl+Alt+= / Ctrl+Alt+- step the scale. Codes keep this layout-independent. */
+document.addEventListener('keydown', (event) => {
+	if (!(event.ctrlKey || event.metaKey) || !event.altKey) {
+		return;
+	}
+	if (event.code === 'Equal' || event.code === 'NumpadAdd' || event.key === '+' || event.key === '=') {
+		event.preventDefault();
+		stepUiScale(1);
+	} else if (event.code === 'Minus' || event.code === 'NumpadSubtract' || event.key === '-' || event.key === '_') {
+		event.preventDefault();
+		stepUiScale(-1);
+	}
+}, { capture: true });
+
+applyUiScale(readUiScale());
 
 function nearBottom() {
 	return outBody.scrollHeight - outBody.scrollTop - outBody.clientHeight < 48;

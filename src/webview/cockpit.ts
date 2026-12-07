@@ -11,7 +11,7 @@ export interface CockpitHtmlOptions {
 
 export function getCockpitHtml(options: CockpitHtmlOptions): string {
 	return `<!DOCTYPE html>
-<html lang="en" style="--ui-scale: 1.6">
+<html lang="en" style="--ui-scale: 1.3">
 <head>
 <meta charset="UTF-8" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; script-src 'self';" />
