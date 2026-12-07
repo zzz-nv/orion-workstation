@@ -61,10 +61,10 @@ button {
 	background: var(--line-soft);
 	/* Tracks are fractions, not em: changing the UI scale must not move the
 	   panel boundaries. These ratios are the base layout. */
-	grid-template-columns: minmax(0, 18fr) minmax(0, 47fr) minmax(0, 35fr);
+	grid-template-columns: minmax(0, 47fr) minmax(0, 35fr) minmax(0, 18fr);
 	grid-template-rows: minmax(0, 58fr) minmax(0, 34fr) minmax(0, 8fr);
 	grid-template-areas:
-		"servers notes git"
+		"notes git servers"
 		"output output output"
 		"cmd cmd cmd";
 }
@@ -1039,7 +1039,7 @@ button {
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
-	padding: 2.2em 0 0.5em;
+	padding: 0.4em 0 0.5em;
 }
 
 .note-item {
@@ -1099,7 +1099,7 @@ button {
 	padding: 0;
 	color: var(--dim);
 	font-family: inherit;
-	font-size: 0.9em;
+	font-size: 0.95em;
 	outline: none;
 }
 
@@ -1116,28 +1116,10 @@ button {
 	opacity: 1;
 }
 
-.note-head {
-	display: flex;
-	align-items: center;
-	gap: 0.6em;
-	flex: 0 0 auto;
-	padding: 0.6em 1.2em 0.75em;
-	position: relative;
-}
-
-.note-head::after {
-	content: '';
-	position: absolute;
-	left: 1.2em;
-	right: 1.2em;
-	bottom: 0;
-	height: 1px;
-	background: linear-gradient(
-		to right,
-		rgba(255, 255, 255, 0.12) 0%,
-		rgba(255, 255, 255, 0.12) 12%,
-		transparent 100%
-	);
+/* The notes header carries the filename, so it can be slimmer than the rest. */
+.zone-notes .zone-head {
+	flex: 0 0 2.4em;
+	height: 2.4em;
 }
 
 .note-empty {
@@ -1169,7 +1151,10 @@ button {
 
 /* Quill owns the inner editor; align it with our panel instead of its defaults. */
 .note-text .ql-editor {
-	padding: 1em 1.4em 0.9em;
+	/* A readable measure: on a wide panel the text stops before the edges. */
+	max-width: 74ch;
+	margin: 0 auto;
+	padding: 0.6em 1.4em 0.5em;
 	height: auto;
 	min-height: 100%;
 	overflow: visible;
