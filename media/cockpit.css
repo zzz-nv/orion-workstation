@@ -308,6 +308,38 @@ button {
 	position: relative;
 }
 
+/* Title and branch travel together in the centre; history and sync sit right. */
+.zone-git .zone-head {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+	gap: 0.7em;
+}
+
+.git-center {
+	grid-column: 2;
+	display: flex;
+	align-items: center;
+	gap: 0.7em;
+	min-width: 0;
+	justify-self: center;
+}
+
+.git-left {
+	grid-column: 1;
+	display: flex;
+	align-items: center;
+	gap: 0.7em;
+	justify-self: start;
+}
+
+.git-right {
+	grid-column: 3;
+	display: flex;
+	align-items: center;
+	gap: 0.7em;
+	justify-self: end;
+}
+
 .branch-pop {
 	position: absolute;
 	top: 2.9em;
