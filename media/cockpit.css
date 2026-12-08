@@ -1378,6 +1378,11 @@ button {
 	overflow: hidden;
 }
 
+/* No empty tail past the last pane: the bottom is the bottom. */
+.pane:last-child {
+	margin-bottom: 0;
+}
+
 .pane-body {
 	font-family: var(--mono);
 	font-size: 1em;

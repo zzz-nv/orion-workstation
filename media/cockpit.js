@@ -158,6 +158,9 @@ function handleMessage(message) {
 	} else if (message.type === 'servers') {
 		renderServers(message.list);
 	} else if (message.type === 'server-event') {
+		if (typeof message.text === 'string' && message.text.startsWith('Starting')) {
+			followOutput = true;
+		}
 		addEvent(message.name, message.text, message.tone);
 	} else if (message.type === 'theme') {
 		applyTheme(message.surfaces);
@@ -1133,6 +1136,7 @@ function startRunUi(command) {
 	cmdField.readOnly = true;
 	updateFakeCaret();
 	setRunStatus('running', 'run');
+	followOutput = true;
 
 	// The pane exists from the start, so even silent commands leave a trace.
 	makeLivePane('cmd');
@@ -1690,16 +1694,24 @@ document.addEventListener('keydown', (event) => {
 
 applyUiScale(readUiScale());
 
+let followOutput = true;
+
 function nearBottom() {
 	return outBody.scrollHeight - outBody.scrollTop - outBody.clientHeight < 48;
 }
 
 function scrollToBottom() {
+	followOutput = true;
 	outBody.scrollTop = outBody.scrollHeight;
 	requestAnimationFrame(() => {
 		outBody.scrollTop = outBody.scrollHeight;
 	});
 }
+
+/* Scrolling up releases the latch; returning to the bottom re-arms it. */
+outBody.addEventListener('scroll', () => {
+	followOutput = nearBottom();
+});
 
 function trimPanes() {
 	while (panes.length > MAX_PANES) {
@@ -1738,7 +1750,6 @@ function createPane(source) {
 	body.className = 'pane-body';
 	el.append(body);
 
-	const follow = nearBottom();
 	outBody.append(el);
 
 	const pane = { source, el, body, em: null, signature: '' };
@@ -1746,7 +1757,7 @@ function createPane(source) {
 	trimPanes();
 	applyFilter();
 
-	if (follow) {
+	if (followOutput) {
 		scrollToBottom();
 	}
 
@@ -1894,9 +1905,8 @@ function renderPane(pane) {
 	if (!pane.em) {
 		return;
 	}
-	const follow = nearBottom();
 	pane.body.replaceChildren(rowsFromEmulator(pane.em, pane.source));
-	if (follow) {
+	if (followOutput) {
 		scrollToBottom();
 	}
 }
@@ -2035,8 +2045,10 @@ function renderFilters() {
 		chip.textContent = name === 'all' ? 'All' : name;
 		chip.addEventListener('click', () => {
 			activeSource = name;
+			followOutput = true;
 			renderFilters();
 			applyFilter();
+			scrollToBottom();
 		});
 		return chip;
 	};
