@@ -1430,6 +1430,9 @@ button {
 .tone-error { color: var(--red); }
 .tone-ok { color: var(--green); }
 
+.pane-text.source-git:not(.tone-error) { color: var(--green); }
+.pane-text.source-srv:not(.tone-error) { color: var(--amber); }
+
 /* ---------- command strip ---------- */
 
 .cmd-last {

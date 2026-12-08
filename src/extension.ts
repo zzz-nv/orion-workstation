@@ -296,7 +296,12 @@ function startServerById(id: string) {
 
 	crashedServers.delete(id);
 	stoppingServers.delete(id);
-	sendLog(config.name, 'starting', 'plain');
+	server?.send({
+		type: 'server-event',
+		name: config.name,
+		text: `Starting\u2026 \u2014 ${config.command}`,
+		tone: 'plain',
+	});
 
 	const session = startPty(folder, config.command, 120, 40, {
 		onData: (data) => server?.send({ type: 'term', source: config.name, data }),
@@ -312,7 +317,12 @@ function startServerById(id: string) {
 			}
 
 			server?.send({ type: 'term-end', source: config.name, code });
-			sendLog(config.name, ok ? 'stopped' : `crashed (exit ${code})`, ok ? 'plain' : 'error');
+			server?.send({
+				type: 'server-event',
+				name: config.name,
+				text: ok ? `Stopped \u00b7 exit ${code}` : `Crashed \u00b7 exit ${code}`,
+				tone: ok ? 'plain' : 'error',
+			});
 			pushServers();
 		},
 	});
@@ -324,6 +334,12 @@ function startServerById(id: string) {
 
 	runningServers.set(id, session);
 	persistPids();
+	server?.send({
+		type: 'server-event',
+		name: config.name,
+		text: session.pid ? `Running \u00b7 pid ${session.pid}` : 'Running',
+		tone: 'ok',
+	});
 	pushServers();
 }
 
@@ -614,7 +630,7 @@ function handleMessage(message: unknown) {
 		queueGit(async () => {
 			try {
 				await revertCommit(root, sha);
-				sendLog('git', `reverted ${sha}`, 'ok');
+				sendLog('git', `Reverted "${sha}"`, 'ok');
 				if (payload.remote === true) {
 					await pushNow(root);
 				}
@@ -638,11 +654,11 @@ function handleMessage(message: unknown) {
 		queueGit(async () => {
 			try {
 				await resetTo(root, sha, mode);
-				sendLog('git', `reset to ${sha} (${mode})`, 'ok');
+				sendLog('git', `Reset to "${sha}" (${mode})`, 'ok');
 
 				if (payload.remote === true) {
 					await forcePushChanges(root);
-					sendLog('git', 'force pushed', 'ok');
+					sendLog('git', 'Force pushed', 'ok');
 				}
 			} catch (error) {
 				sendLog('git', describeError(error, 'reset failed'), 'error');
@@ -668,7 +684,7 @@ function handleMessage(message: unknown) {
 			try {
 				await amendMessage(root, message);
 				const sha = await shortHead(root);
-				sendLog('git', `amended ${sha}`, 'ok');
+				sendLog('git', `Amended "${sha}"`, 'ok');
 			} catch (error) {
 				sendLog('git', describeError(error, 'amend failed'), 'error');
 				await refreshGit();
@@ -678,7 +694,7 @@ function handleMessage(message: unknown) {
 			if (remote) {
 				try {
 					await forcePushChanges(root);
-					sendLog('git', 'force pushed', 'ok');
+					sendLog('git', 'Force pushed', 'ok');
 				} catch (error) {
 					sendLog('git', describeError(error, 'force push failed'), 'error');
 				}
@@ -717,7 +733,7 @@ function handleMessage(message: unknown) {
 		const pushAfter = payload.push === true;
 
 		if (!commitMessage) {
-			sendLog('git', 'commit message is empty', 'error');
+			sendLog('git', 'Commit message is empty', 'error');
 			return;
 		}
 
@@ -727,7 +743,7 @@ function handleMessage(message: unknown) {
 			try {
 				await commitChanges(root, commitMessage);
 				const sha = await shortHead(root);
-				sendLog('git', 'committed ' + sha, 'ok');
+				sendLog('git', `Committed "${sha}" "${commitMessage}"`, 'ok');
 
 				const files = await commitFileList(root).catch(() => [] as string[]);
 				for (const line of files.slice(0, 20)) {
@@ -776,6 +792,7 @@ function handleMessage(message: unknown) {
 		queueGit(async () => {
 			try {
 				await checkoutBranch(root, branch, isRemote);
+				sendLog('git', `Checked out "${branch}"`, 'ok');
 			} catch (error) {
 				sendLog('git', describeError(error, 'checkout failed'), 'error');
 			}
@@ -817,7 +834,7 @@ function handleMessage(message: unknown) {
 			const upstream = repo?.state.HEAD?.upstream?.name;
 
 			if (!upstream) {
-				sendLog('git', branch ? 'no upstream to pull from' : 'no branch to pull', 'error');
+				sendLog('git', branch ? 'No upstream to pull from' : 'No branch to pull', 'error');
 				server?.send({ type: 'pull-done' });
 				return;
 			}
@@ -826,13 +843,13 @@ function handleMessage(message: unknown) {
 				const count = await pullFastForward(root);
 				sendLog(
 					'git',
-					count === 0 ? 'already up to date' : count === 1 ? 'pulled 1 commit' : `pulled ${count} commits`,
+					count === 0 ? 'Already up to date' : count === 1 ? 'Pulled 1 commit' : `Pulled ${count} commits`,
 					count === 0 ? 'plain' : 'ok'
 				);
 			} catch (error) {
 				const stderr = stderrOf(error);
 				if (/fast-forward|diverging/i.test(stderr)) {
-					sendLog('git', 'diverged \u2014 local and remote both moved; needs a merge or rebase', 'error');
+					sendLog('git', 'Diverged \u2014 local and remote both moved; needs a merge or rebase', 'error');
 				} else {
 					const fatal = stderr
 						.split(/\r?\n/)
@@ -861,14 +878,14 @@ async function pushNow(root: string): Promise<void> {
 	const upstream = repo?.state.HEAD?.upstream?.name;
 
 	if (!branch) {
-		sendLog('git', 'no branch to push', 'error');
+		sendLog('git', 'No branch to push', 'error');
 		server?.send({ type: 'push-done', ok: false });
 		return;
 	}
 
 	const behind = repo?.state.HEAD?.behind ?? 0;
 	if (upstream && behind > 0) {
-		sendLog('git', 'behind origin \u2014 pull first', 'error');
+		sendLog('git', 'Behind origin \u2014 pull first', 'error');
 		server?.send({ type: 'push-done', ok: false });
 		return;
 	}
@@ -881,17 +898,20 @@ async function pushNow(root: string): Promise<void> {
 
 		await pushChanges(root, branch, !upstream);
 
-		const label = count === 1 ? '1 commit' : `${count} commits`;
-		sendLog('git', count > 0 ? `pushed ${label}` : 'pushed', 'ok');
+		const commits = count > 0 ? await recentCommits(root, Math.min(count, 10)).catch(() => [] as string[]) : [];
+		const hashes = commits
+			.slice(0, 5)
+			.map((commit) => `"${commit.split(/\s+/)[0]}"`)
+			.join(' ');
+		const label = count === 1 ? '1 commit' : count > 20 ? '20+ commits' : `${count} commits`;
+		const tail = count > 5 ? ' \u2026' : '';
+		sendLog('git', count > 0 ? `Pushed ${label}${hashes ? ` ${hashes}${tail}` : ''}` : 'Pushed', 'ok');
 
-		if (count > 0) {
-			const commits = await recentCommits(root, Math.min(count, 10)).catch(() => [] as string[]);
-			for (const commit of commits) {
-				sendLog('git', commit, 'plain', false, true);
-			}
-			if (count > 10) {
-				sendLog('git', `\u2026 and ${count - 10} more`, 'plain', false, true);
-			}
+		for (const commit of commits) {
+			sendLog('git', commit, 'plain', false, true);
+		}
+		if (count > 10) {
+			sendLog('git', `\u2026 and ${count - 10} more`, 'plain', false, true);
 		}
 
 		server?.send({ type: 'push-done', ok: true });

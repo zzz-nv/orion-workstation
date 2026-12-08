@@ -157,6 +157,8 @@ function handleMessage(message) {
 		commandPresets = message.list || [];
 	} else if (message.type === 'servers') {
 		renderServers(message.list);
+	} else if (message.type === 'server-event') {
+		addEvent(message.name, message.text, message.tone);
 	} else if (message.type === 'theme') {
 		applyTheme(message.surfaces);
 	} else if (message.type === 'notes') {
@@ -1712,11 +1714,16 @@ function trimPanes() {
 }
 
 function applyFilter() {
+	const all = activeSource === 'all';
+
 	for (const pane of panes) {
-		if (activeSource === 'all') {
-			pane.el.hidden = pane.el.dataset.detail === '1';
+		if (all) {
+			// All is an event feed: raw server output lives behind its own chip.
+			pane.el.hidden =
+				pane.el.dataset.detail === '1' ||
+				(pane.el.dataset.raw === '1' && pane.source !== 'cmd');
 		} else {
-			pane.el.hidden = pane.source !== activeSource;
+			pane.el.hidden = pane.source !== activeSource || pane.el.dataset.event === '1';
 		}
 	}
 }
@@ -1909,6 +1916,8 @@ function sizeEmulator(pane) {
 function makeLivePane(source) {
 	const pane = createPane(source);
 	pane.el.classList.add('is-live');
+	pane.el.dataset.raw = '1';
+	applyFilter();
 
 	if (!HeadlessTerminal) {
 		pane.body.textContent = 'terminal emulator failed to load';
@@ -1962,10 +1971,13 @@ function finishLive(source, code) {
 	}, 60);
 }
 
-function textPane(source, text, tone, detail) {
+function textPane(source, text, tone, detail, event) {
 	const pane = createPane(source);
 	if (detail) {
 		pane.el.dataset.detail = '1';
+	}
+	if (event) {
+		pane.el.dataset.event = '1';
 	}
 
 	const row = document.createElement('div');
@@ -1973,16 +1985,26 @@ function textPane(source, text, tone, detail) {
 	row.append(labelChip(source));
 
 	const span = document.createElement('span');
-	span.className = 'pane-text' + (tone === 'error' ? ' tone-error' : tone === 'ok' ? ' tone-ok' : '');
+	const sourceClass = source === 'git' ? ' source-git' : source === 'cmd' ? '' : ' source-srv';
+	span.className =
+		'pane-text' +
+		(tone === 'error' ? ' tone-error' : tone === 'ok' ? ' tone-ok' : '') +
+		sourceClass;
 	span.textContent = text;
 	row.append(span);
 
 	pane.body.append(row);
+	applyFilter();
 	return pane;
 }
 
 function addEntry(entry) {
 	textPane(entry.source || 'cmd', entry.text, entry.tone, Boolean(entry.detail));
+}
+
+/** A status transition, shown in All instead of the raw server stream. */
+function addEvent(source, text, tone) {
+	textPane(source, text || '', tone || 'plain', false, true);
 }
 
 function renderFilters() {
