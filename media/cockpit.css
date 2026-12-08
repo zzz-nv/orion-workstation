@@ -135,10 +135,10 @@ button {
 	scrollbar-gutter: stable;
 }
 
-/* Slim scrollbars everywhere; they only render when content overflows. */
+/* Base scrollbar styling. */
 ::-webkit-scrollbar {
-	width: 6px;
-	height: 6px;
+	width: 0;
+	height: 0;
 }
 
 ::-webkit-scrollbar-thumb {
@@ -156,6 +156,12 @@ button {
 
 ::-webkit-scrollbar-corner {
 	background: transparent;
+}
+
+/* Every scrollbar is hidden except the console's. */
+.out-body::-webkit-scrollbar {
+	width: 6px;
+	height: 6px;
 }
 
 .ghost-btn {
