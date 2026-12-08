@@ -1715,6 +1715,7 @@ function trimPanes() {
 
 function applyFilter() {
 	const all = activeSource === 'all';
+	outBody.classList.toggle('is-all', all);
 
 	for (const pane of panes) {
 		if (all) {
@@ -1999,7 +2000,23 @@ function textPane(source, text, tone, detail, event) {
 }
 
 function addEntry(entry) {
-	textPane(entry.source || 'cmd', entry.text, entry.tone, Boolean(entry.detail));
+	const source = entry.source || 'cmd';
+
+	// Detail lines belong to the action above them: one message, not one per line.
+	if (entry.detail) {
+		for (let i = panes.length - 1; i >= 0; i -= 1) {
+			const pane = panes[i];
+			if (pane.source === source && pane.el.dataset.raw !== '1' && pane.el.dataset.event !== '1') {
+				const row = document.createElement('div');
+				row.className = 'pane-detail' + (entry.tone === 'error' ? ' tone-error' : '');
+				row.textContent = entry.text;
+				pane.body.append(row);
+				return;
+			}
+		}
+	}
+
+	textPane(source, entry.text, entry.tone, Boolean(entry.detail));
 }
 
 /** A status transition, shown in All instead of the raw server stream. */

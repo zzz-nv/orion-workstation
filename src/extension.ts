@@ -746,11 +746,11 @@ function handleMessage(message: unknown) {
 				sendLog('git', `Committed "${sha}" "${commitMessage}"`, 'ok');
 
 				const files = await commitFileList(root).catch(() => [] as string[]);
-				for (const line of files.slice(0, 20)) {
+				for (const line of files.slice(0, 100)) {
 					sendLog('git', line, 'plain', false, true);
 				}
-				if (files.length > 20) {
-					sendLog('git', `\u2026 ${files.length - 20} more files`, 'plain', false, true);
+				if (files.length > 100) {
+					sendLog('git', `\u2026 ${files.length - 100} more files`, 'plain', false, true);
 				}
 
 				committed = true;
@@ -898,7 +898,7 @@ async function pushNow(root: string): Promise<void> {
 
 		await pushChanges(root, branch, !upstream);
 
-		const commits = count > 0 ? await recentCommits(root, Math.min(count, 10)).catch(() => [] as string[]) : [];
+		const commits = count > 0 ? await recentCommits(root, Math.min(count, 100)).catch(() => [] as string[]) : [];
 		const hashes = commits
 			.slice(0, 5)
 			.map((commit) => `"${commit.split(/\s+/)[0]}"`)
@@ -910,8 +910,8 @@ async function pushNow(root: string): Promise<void> {
 		for (const commit of commits) {
 			sendLog('git', commit, 'plain', false, true);
 		}
-		if (count > 10) {
-			sendLog('git', `\u2026 and ${count - 10} more`, 'plain', false, true);
+		if (count > 100) {
+			sendLog('git', `\u2026 and ${count - 100} more`, 'plain', false, true);
 		}
 
 		server?.send({ type: 'push-done', ok: true });

@@ -1433,6 +1433,21 @@ button {
 .pane-text.source-git:not(.tone-error) { color: var(--green); }
 .pane-text.source-srv:not(.tone-error) { color: var(--amber); }
 
+.pane-detail {
+	margin-left: 4.8em;
+	padding: 0.05em 0 0.05em 0.7em;
+	border-left: 2px solid var(--line);
+	color: var(--dim);
+	font-size: 0.95em;
+	line-height: 1.5;
+	white-space: pre-wrap;
+	word-break: break-word;
+}
+
+.out-body.is-all .pane-detail {
+	display: none;
+}
+
 /* ---------- command strip ---------- */
 
 .cmd-last {
