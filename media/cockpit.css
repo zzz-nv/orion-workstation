@@ -1138,29 +1138,22 @@ button {
 	);
 }
 
-.note-name {
-	flex: 1 1 auto;
-	min-width: 0;
-	background: transparent;
-	border: 0;
-	padding: 0;
-	color: var(--dim);
-	font-family: inherit;
-	font-size: 0.95em;
-	outline: none;
-}
-
-.note-name:focus {
-	color: var(--text);
-}
-
-.note-name:disabled,
 .note-text:disabled {
 	cursor: default;
+	opacity: 1;
 }
 
-.note-text:disabled {
-	opacity: 1;
+.note-rename {
+	flex: 1 1 auto;
+	min-width: 0;
+	width: 100%;
+	background: var(--raised);
+	border: 1px solid var(--accent);
+	border-radius: 3px;
+	padding: 0 0.3em;
+	color: var(--text);
+	font: inherit;
+	outline: none;
 }
 
 /* The notes header carries the filename, so it can be slimmer than the rest. */

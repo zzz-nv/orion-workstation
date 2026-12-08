@@ -171,7 +171,6 @@ function handleMessage(message) {
 	} else if (message.type === 'note-renamed') {
 		if (currentNote === message.from) {
 			currentNote = message.name;
-			noteName.value = baseName(message.name);
 			markActiveNote();
 		}
 	} else if (message.type === 'note-deleted') {
@@ -377,7 +376,6 @@ function renderBranches(list) {
 /* ---------- notes ---------- */
 
 const noteList = document.getElementById('note-list');
-const noteName = document.getElementById('note-name');
 const noteText = document.getElementById('note-text');
 const noteNew = document.getElementById('note-new');
 const noteDelete = document.getElementById('note-delete');
@@ -432,7 +430,6 @@ function setReadOnly(readOnly) {
 	if (quill) {
 		quill.enable(!readOnly);
 	}
-	noteName.disabled = readOnly;
 	noteDelete.disabled = readOnly;
 	noteTools.classList.toggle('is-disabled', readOnly);
 }
@@ -447,6 +444,7 @@ function renderNotes(list) {
 			row.textContent = baseName(note.name);
 			row.title = note.name;
 			row.addEventListener('click', () => openNote(note.name));
+			row.addEventListener('dblclick', () => startRename(row, note));
 			return row;
 		})
 	);
@@ -466,6 +464,51 @@ function renderNotes(list) {
 	}
 }
 
+/** Double-click a rail row to rename it in place. */
+function startRename(row, note) {
+	const current = baseName(note.name);
+	const input = document.createElement('input');
+	input.className = 'note-rename';
+	input.type = 'text';
+	input.value = current;
+	input.spellcheck = false;
+	input.autocomplete = 'off';
+
+	row.replaceChildren(input);
+	input.focus();
+	input.select();
+
+	let done = false;
+	const finish = (commit) => {
+		if (done) {
+			return;
+		}
+		done = true;
+
+		const next = input.value.trim();
+		if (commit && next && next !== current) {
+			flushSave();
+			send({ type: 'note-rename', from: note.name, name: next });
+		}
+
+		// The host re-renders the list; restore the label in case the rename fails.
+		row.textContent = current;
+	};
+
+	input.addEventListener('keydown', (event) => {
+		if (event.key === 'Enter') {
+			event.preventDefault();
+			finish(true);
+		} else if (event.key === 'Escape') {
+			event.preventDefault();
+			finish(false);
+		}
+	});
+	input.addEventListener('blur', () => finish(true));
+	input.addEventListener('click', (event) => event.stopPropagation());
+	input.addEventListener('dblclick', (event) => event.stopPropagation());
+}
+
 const scrollPositions = new Map();
 
 function openNote(name) {
@@ -481,7 +524,6 @@ function openNote(name) {
 
 function showNote(name, text) {
 	currentNote = name;
-	noteName.value = baseName(name);
 	loadingNote = true;
 
 	if (quill) {
@@ -515,7 +557,6 @@ function clearEditor(showEmpty = true) {
 		scrollPositions.delete(currentNote);
 	}
 	currentNote = '';
-	noteName.value = '';
 	if (quill) {
 		quill.setContents([]);
 	} else {
@@ -663,29 +704,6 @@ if (quill) {
 } else {
 	noteTools.classList.add('is-disabled');
 }
-
-noteName.addEventListener('blur', () => {
-	if (!currentNote) {
-		return;
-	}
-	const next = noteName.value.trim();
-	const current = baseName(currentNote);
-	if (!next || next === current) {
-		noteName.value = current;
-		return;
-	}
-	flushSave();
-	send({ type: 'note-rename', from: currentNote, name: next });
-});
-
-noteName.addEventListener('keydown', (event) => {
-	if (event.key === 'Enter') {
-		noteName.blur();
-	} else if (event.key === 'Escape') {
-		noteName.value = baseName(currentNote);
-		noteName.blur();
-	}
-});
 
 noteNew.addEventListener('click', () => send({ type: 'note-create' }));
 

@@ -94,7 +94,8 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 
 	<section class="zone zone-notes">
 		<header class="zone-head notes-head">
-			<input class="note-name" id="note-name" type="text" spellcheck="false" autocomplete="off" placeholder="Notes" />
+			<span class="zone-title">Notes</span>
+			<span class="head-spacer"></span>
 			<div class="note-tools" id="note-tools">
 				<select class="tool-size" id="note-size" type="button" title="Text size">
 					<option value="1em">Normal</option>
