@@ -732,11 +732,6 @@ function closeModal(result) {
 modalOk.addEventListener('click', () => closeModal('ok'));
 modalExtra.addEventListener('click', () => closeModal('extra'));
 modalCancel.addEventListener('click', () => closeModal(null));
-modal.addEventListener('click', (event) => {
-	if (event.target === modal) {
-		closeModal(null);
-	}
-});
 document.addEventListener('keydown', (event) => {
 	if (modal.hidden) {
 		return;
@@ -784,11 +779,6 @@ phraseInput.addEventListener('input', () => {
 });
 phraseOk.addEventListener('click', () => closePhrase(true));
 phraseCancel.addEventListener('click', () => closePhrase(false));
-phraseModal.addEventListener('click', (event) => {
-	if (event.target === phraseModal) {
-		closePhrase(false);
-	}
-});
 phraseInput.addEventListener('keydown', (event) => {
 	if (event.key === 'Escape') {
 		closePhrase(false);
@@ -1064,8 +1054,8 @@ customInput.addEventListener('input', () => {
 serverAdd.addEventListener('click', () => openServerDialog());
 serverCancel.addEventListener('click', closeServerDialog);
 serverSave.addEventListener('click', saveServerDialog);
-serverDialog.addEventListener('click', (event) => {
-	if (event.target === serverDialog) {
+serverDialog.addEventListener('keydown', (event) => {
+	if (event.key === 'Escape') {
 		closeServerDialog();
 	}
 });
@@ -1360,11 +1350,6 @@ function closePrompt(value) {
 promptSave.addEventListener('click', () => closePrompt({ text: promptInput.value, remote: false }));
 promptExtra.addEventListener('click', () => closePrompt({ text: promptInput.value, remote: true }));
 promptCancel.addEventListener('click', () => closePrompt(null));
-promptModal.addEventListener('click', (event) => {
-	if (event.target === promptModal) {
-		closePrompt(null);
-	}
-});
 promptInput.addEventListener('keydown', (event) => {
 	if (event.key === 'Enter') {
 		closePrompt({ text: promptInput.value, remote: false });
@@ -1516,12 +1501,6 @@ historyBtn.addEventListener('click', () => {
 });
 
 historyClose.addEventListener('click', closeHistory);
-
-historyOverlay.addEventListener('click', (event) => {
-	if (event.target === historyOverlay) {
-		closeHistory();
-	}
-});
 
 document.addEventListener('click', () => {
 	commitMenu.hidden = true;
