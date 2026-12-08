@@ -1078,8 +1078,8 @@ button {
 	flex: 1 1 auto;
 	min-height: 0;
 	display: grid;
-	grid-template-columns: 8em minmax(0, 1fr);
-	gap: 0.8em;
+	grid-template-columns: 6.5em minmax(0, 1fr);
+	gap: 0.5em;
 }
 
 .note-list {
@@ -1094,7 +1094,7 @@ button {
 	min-height: 0;
 	display: flex;
 	align-items: center;
-	padding: 0 1.2em;
+	padding: 0 0.9em;
 	font-size: 0.95em;
 	color: var(--dim);
 	white-space: nowrap;
@@ -1191,10 +1191,7 @@ button {
 
 /* Quill owns the inner editor; align it with our panel instead of its defaults. */
 .note-text .ql-editor {
-	/* A readable measure: on a wide panel the text stops before the edges. */
-	max-width: 74ch;
-	margin: 0 auto;
-	padding: 0.6em 1.4em 0.5em;
+	padding: 1.2em 1.8em 0.5em;
 	height: auto;
 	min-height: 100%;
 	overflow: visible;
