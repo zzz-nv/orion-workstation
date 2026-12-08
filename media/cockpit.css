@@ -61,7 +61,7 @@ button {
 	background: var(--line-soft);
 	/* Tracks are fractions, not em: changing the UI scale must not move the
 	   panel boundaries. These ratios are the base layout. */
-	grid-template-columns: minmax(0, 47fr) minmax(0, 35fr) minmax(0, 18fr);
+	grid-template-columns: minmax(0, 47fr) minmax(0, 33fr) minmax(0, 20fr);
 	grid-template-rows: minmax(0, 58fr) minmax(0, 34fr) minmax(0, 8fr);
 	grid-template-areas:
 		"notes git servers"
