@@ -797,6 +797,13 @@ button {
 	padding: 0.3em 0;
 }
 
+.settings-preview {
+	flex: 1 1 auto;
+	padding: 1.2em 1.4em;
+	color: var(--dim);
+	font-size: 0.95em;
+}
+
 .commit-row {
 	display: grid;
 	grid-template-columns: 6.5em minmax(0, 1fr) auto;

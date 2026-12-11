@@ -209,6 +209,17 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 	</div>
 </div>
 
+<div class="overlay" id="settings-overlay" hidden>
+	<div class="history">
+		<header class="history-head">
+			<span class="zone-title">Settings</span>
+			<span class="head-spacer"></span>
+			<button class="ghost-btn" id="settings-close" type="button">Close</button>
+		</header>
+		<div class="settings-preview">Settings are coming next.</div>
+	</div>
+</div>
+
 <div class="context-menu" id="commit-menu" hidden></div>
 
 <div class="modal-backdrop" id="prompt-modal" hidden>

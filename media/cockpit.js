@@ -140,6 +140,12 @@ function handleMessage(message) {
 	} else if (message.type === 'cwd') {
 		cmdRoot.textContent = message.name || '';
 		cmdRoot.title = message.name || '';
+	} else if (message.type === 'open-view') {
+		if (message.view === 'settings') {
+			openSettings();
+		}
+	} else if (message.type === 'reload') {
+		location.reload();
 	} else if (message.type === 'run-start') {
 		startRunUi(message.command);
 	} else if (message.type === 'run-state') {
@@ -1577,6 +1583,25 @@ historyBtn.addEventListener('click', () => {
 });
 
 historyClose.addEventListener('click', closeHistory);
+
+const settingsOverlay = document.getElementById('settings-overlay');
+const settingsClose = document.getElementById('settings-close');
+
+function openSettings() {
+	settingsOverlay.hidden = false;
+}
+
+function closeSettings() {
+	settingsOverlay.hidden = true;
+}
+
+settingsClose.addEventListener('click', closeSettings);
+
+document.addEventListener('keydown', (event) => {
+	if (event.key === 'Escape' && !settingsOverlay.hidden) {
+		closeSettings();
+	}
+});
 
 document.addEventListener('click', () => {
 	commitMenu.hidden = true;

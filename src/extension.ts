@@ -12,6 +12,7 @@ import { PtySession, startPty } from './pty';
 import { resolveThemeSurfaces } from './theme';
 
 let server: OrionServer | undefined;
+let pendingView = '';
 const COCKPIT_PORT = 47110;
 const NOTE_LIMIT = 15;
 const TOKEN_KEY = 'orion.token';
@@ -450,6 +451,10 @@ function handleMessage(message: unknown) {
 		pushServers();
 		pushRunState();
 		pushPresets();
+		if (pendingView) {
+			server?.send({ type: 'open-view', view: pendingView });
+			pendingView = '';
+		}
 		void fetchOnce();
 		return;
 	}
@@ -1071,6 +1076,11 @@ export function activate(context: vscode.ExtensionContext) {
 	const workspaceFolder = folderPath();
 	if (workspaceFolder) {
 		ensureExcluded(workspaceFolder);
+		try {
+			fs.mkdirSync(path.join(workspaceFolder, '.orion'), { recursive: true });
+		} catch {
+			// read-only workspace: state is created on demand
+		}
 		servers = loadServers(workspaceFolder);
 		void reapOrphans(workspaceFolder);
 	}
@@ -1093,16 +1103,113 @@ export function activate(context: vscode.ExtensionContext) {
 		return server;
 	}
 
-	const openCockpit = vscode.commands.registerCommand('orion.openCockpit', async () => {
+	async function openCockpitWindow(view?: string): Promise<void> {
 		const running = await ensureServer();
-		if (running) {
-			// Same URL every time, so Edge re-focuses the existing app window.
-			openWindow(running.url);
+		if (!running) {
+			return;
+		}
+		if (view) {
+			pendingView = view;
+		}
+		// Same URL every time, so Edge re-focuses the existing app window.
+		openWindow(running.url);
+		if (view && running.hasClients()) {
+			server?.send({ type: 'open-view', view });
+			pendingView = '';
+		}
+	}
+
+	async function reloadCockpit(): Promise<void> {
+		const running = await ensureServer();
+		if (!running) {
+			return;
+		}
+		if (running.hasClients()) {
+			server?.send({ type: 'reload' });
+		}
+		openWindow(running.url);
+	}
+
+	async function openStateFolder(): Promise<void> {
+		const folder = folderPath();
+		if (!folder) {
+			void vscode.window.showWarningMessage('Orion: open a workspace first.');
+			return;
+		}
+		const state = path.join(folder, '.orion');
+		try {
+			fs.mkdirSync(state, { recursive: true });
+		} catch {
+			// fall through and try to open it anyway
+		}
+		await vscode.env.openExternal(vscode.Uri.file(state));
+	}
+
+	function showAbout(): void {
+		const version = String(context.extension.packageJSON.version ?? '');
+		void vscode.window.showInformationMessage(`Orion ${version} \u2014 the developer cockpit.`);
+	}
+
+	const openCockpit = vscode.commands.registerCommand('orion.openCockpit', () => openCockpitWindow());
+
+	const actions: Array<{ id: string; label: string; icon: string; description?: string }> = [
+		{ id: 'open', label: 'Open Cockpit', icon: 'browser', description: 'Ctrl+Alt+O' },
+		{ id: 'settings', label: 'Cockpit Settings', icon: 'settings-gear' },
+		{ id: 'reload', label: 'Reload Cockpit', icon: 'refresh' },
+		{ id: 'folder', label: 'Open .orion Folder', icon: 'folder' },
+		{ id: 'about', label: 'About Orion', icon: 'info' },
+	];
+
+	const action = vscode.commands.registerCommand('orion.action', (id: unknown) => {
+		switch (id) {
+			case 'open':
+				return openCockpitWindow();
+			case 'settings':
+				return openCockpitWindow('settings');
+			case 'reload':
+				return reloadCockpit();
+			case 'folder':
+				return openStateFolder();
+			case 'about':
+				return showAbout();
 		}
 	});
 
+	const menu = vscode.commands.registerCommand('orion.menu', async () => {
+		const pick = await vscode.window.showQuickPick(
+			actions.map((entry) => ({
+				label: `$(${entry.icon}) ${entry.label}`,
+				description: entry.description,
+				id: entry.id,
+			})),
+			{ placeHolder: 'Orion' }
+		);
+		if (pick) {
+			await vscode.commands.executeCommand('orion.action', pick.id);
+		}
+	});
+
+	const provider: vscode.TreeDataProvider<vscode.TreeItem> = {
+		getTreeItem: (item) => item,
+		getChildren: () =>
+			actions.map((entry) => {
+				const item = new vscode.TreeItem(entry.label, vscode.TreeItemCollapsibleState.None);
+				item.iconPath = new vscode.ThemeIcon(entry.icon);
+				if (entry.description) {
+					item.description = entry.description;
+				}
+				item.command = { command: 'orion.action', title: entry.label, arguments: [entry.id] };
+				return item;
+			}),
+	};
+
+	const tree = vscode.window.createTreeView('zzz-nv.orion-workstation.actions', { treeDataProvider: provider });
+
 	context.subscriptions.push(
 		openCockpit,
+		action,
+		menu,
+		tree,
 		vscode.window.onDidChangeActiveColorTheme(() => pushTheme()),
 		vscode.workspace.onDidChangeWorkspaceFolders(() => {
 			pushCwd();

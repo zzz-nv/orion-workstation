@@ -23,8 +23,22 @@
         "command": "orion.openCockpit",
         "title": "Open Cockpit",
         "category": "Orion"
+      },
+      {
+        "command": "orion.menu",
+        "title": "Menu",
+        "category": "Orion"
       }
     ],
+    "views": {
+      "explorer": [
+        {
+          "id": "zzz-nv.orion-workstation.actions",
+          "name": "orion-workstation",
+          "icon": "media/orion.svg"
+        }
+      ]
+    },
     "keybindings": [
       {
         "command": "orion.openCockpit",
