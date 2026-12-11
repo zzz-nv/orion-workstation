@@ -211,13 +211,22 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 </div>
 
 <div class="overlay" id="settings-overlay" hidden>
-	<div class="history">
-		<header class="history-head">
+	<div class="settings">
+		<header class="settings-head">
 			<span class="zone-title">Settings</span>
 			<span class="head-spacer"></span>
 			<button class="ghost-btn" id="settings-close" type="button">Close</button>
 		</header>
-		<div class="settings-preview">Settings are coming next.</div>
+		<div class="settings-body">
+			<nav class="settings-nav" id="settings-nav">
+				<button class="settings-tab is-active" type="button" data-section="cockpit">Cockpit</button>
+				<button class="settings-tab" type="button" data-section="notes">Notes</button>
+				<button class="settings-tab" type="button" data-section="git">Git</button>
+				<button class="settings-tab" type="button" data-section="servers">Servers</button>
+				<button class="settings-tab" type="button" data-section="console">Console</button>
+			</nav>
+			<div class="settings-content" id="settings-content"></div>
+		</div>
 	</div>
 </div>
 

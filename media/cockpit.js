@@ -1586,9 +1586,44 @@ historyClose.addEventListener('click', closeHistory);
 
 const settingsOverlay = document.getElementById('settings-overlay');
 const settingsClose = document.getElementById('settings-close');
+const settingsContent = document.getElementById('settings-content');
+const settingsTabs = [...document.querySelectorAll('.settings-tab')];
+
+const settingsLabels = {
+	cockpit: 'Cockpit',
+	notes: 'Notes',
+	git: 'Git',
+	servers: 'Servers',
+	console: 'Console',
+};
+let settingsSection = 'cockpit';
+
+function renderSettingsSection() {
+	for (const tab of settingsTabs) {
+		tab.classList.toggle('is-active', tab.dataset.section === settingsSection);
+	}
+
+	const title = document.createElement('div');
+	title.className = 'settings-section-title';
+	title.textContent = settingsLabels[settingsSection] ?? settingsSection;
+
+	const empty = document.createElement('div');
+	empty.className = 'settings-empty';
+	empty.textContent = 'No settings here yet.';
+
+	settingsContent.replaceChildren(title, empty);
+}
+
+for (const tab of settingsTabs) {
+	tab.addEventListener('click', () => {
+		settingsSection = tab.dataset.section;
+		renderSettingsSection();
+	});
+}
 
 function openSettings() {
 	settingsOverlay.hidden = false;
+	renderSettingsSection();
 }
 
 function closeSettings() {
