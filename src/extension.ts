@@ -43,6 +43,10 @@ let pollTimer: NodeJS.Timeout | undefined;
 let lastSent = '';
 let commitWithPushRunning = false;
 let activeRunPty: PtySession | undefined;
+let activeRunCommand = '';
+let activeRunStarted = 0;
+let runStopping = false;
+let runStopTimer: NodeJS.Timeout | undefined;
 let servers: ServerConfig[] = [];
 const runningServers = new Map<string, PtySession>();
 const stoppingServers = new Set<string>();
@@ -227,6 +231,12 @@ function pushServers() {
 	});
 }
 
+function pushRunState() {
+	if (activeRunPty && activeRunCommand) {
+		server?.send({ type: 'run-state', command: activeRunCommand, startedAt: activeRunStarted });
+	}
+}
+
 interface CommandPreset {
 	group: string;
 	label: string;
@@ -269,6 +279,13 @@ function pushPresets() {
 	server?.send({ type: 'presets', list });
 }
 
+function clearRunStopTimer() {
+	if (runStopTimer) {
+		clearTimeout(runStopTimer);
+		runStopTimer = undefined;
+	}
+}
+
 function persistPids() {
 	const folder = folderPath();
 	if (!folder) {
@@ -281,6 +298,10 @@ function persistPids() {
 		if (config && child.pid) {
 			records.push({ id, pid: child.pid, command: config.command });
 		}
+	}
+
+	if (activeRunPty?.pid && activeRunCommand) {
+		records.push({ id: 'run', pid: activeRunPty.pid, command: activeRunCommand });
 	}
 
 	writeProcesses(folder, records);
@@ -368,6 +389,7 @@ function handleMessage(message: unknown) {
 		pushGit();
 		pushNotes();
 		pushServers();
+		pushRunState();
 		pushPresets();
 		void fetchOnce();
 		return;
@@ -462,14 +484,26 @@ function handleMessage(message: unknown) {
 		server?.send({ type: 'run-start', command });
 
 		try {
-			activeRunPty = startPty(folder, command, cols, rows, {
+			const session = startPty(folder, command, cols, rows, {
 				onData: (data) => server?.send({ type: 'term', source: 'cmd', data }),
 				onExit: (code) => {
+					clearRunStopTimer();
+					runStopping = false;
 					activeRunPty = undefined;
+					activeRunCommand = '';
+					activeRunStarted = 0;
+					persistPids();
 					server?.send({ type: 'term-end', source: 'cmd', code });
 					server?.send({ type: 'run-end', code });
 				},
 			}) ?? undefined;
+
+			if (session) {
+				activeRunPty = session;
+				activeRunCommand = command;
+				activeRunStarted = Date.now();
+				persistPids();
+			}
 		} catch (error) {
 			activeRunPty = undefined;
 			sendLog('cmd', describeError(error, 'could not start the command'), 'error');
@@ -488,12 +522,23 @@ function handleMessage(message: unknown) {
 	}
 
 	if (payload.type === 'run-cancel') {
-		if (activeRunPty) {
-			activeRunPty.cancel();
-			activeRunPty = undefined;
+		if (!activeRunPty || runStopping) {
+			return;
 		}
-		server?.send({ type: 'term-end', source: 'cmd', code: null });
-		server?.send({ type: 'run-end', code: null });
+
+		runStopping = true;
+		const session = activeRunPty;
+		session.cancel();
+		server?.send({ type: 'run-stopping' });
+
+		clearRunStopTimer();
+		runStopTimer = setTimeout(() => {
+			if (activeRunPty !== session) {
+				return;
+			}
+			runStopping = false;
+			server?.send({ type: 'run-stop-failed' });
+		}, 5000);
 		return;
 	}
 
@@ -1004,6 +1049,12 @@ export function activate(context: vscode.ExtensionContext) {
 }
 
 export function deactivate() {
+	clearRunStopTimer();
+	if (activeRunPty) {
+		activeRunPty.cancel();
+		activeRunPty = undefined;
+	}
+
 	for (const child of runningServers.values()) {
 		child.cancel();
 	}

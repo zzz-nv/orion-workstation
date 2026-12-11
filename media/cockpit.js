@@ -142,6 +142,12 @@ function handleMessage(message) {
 		cmdRoot.title = message.name || '';
 	} else if (message.type === 'run-start') {
 		startRunUi(message.command);
+	} else if (message.type === 'run-state') {
+		resumeRunUi(message.command, message.startedAt);
+	} else if (message.type === 'run-stopping') {
+		markRunStopping();
+	} else if (message.type === 'run-stop-failed') {
+		markRunRunning();
 	} else if (message.type === 'term') {
 		writeTerm(message.source || 'cmd', message.data);
 	} else if (message.type === 'term-end') {
@@ -1136,6 +1142,13 @@ function setRunStatus(text, tone) {
 	cmdStatus.className = 'cmd-status' + (tone ? ' is-' + tone : '');
 }
 
+function startRunClock() {
+	clearInterval(runTick);
+	runTick = setInterval(() => {
+		setRunStatus(Math.round((Date.now() - runStarted) / 1000) + 's', 'run');
+	}, 250);
+}
+
 function startRunUi(command) {
 	running = true;
 	runStarted = Date.now();
@@ -1149,11 +1162,36 @@ function startRunUi(command) {
 	// The pane exists from the start, so even silent commands leave a trace.
 	makeLivePane('cmd');
 	syncPtySize();
+	startRunClock();
+}
 
+/** The host still owns a run after a cockpit reload: restore the strip. */
+function resumeRunUi(command, startedAt) {
+	if (!command) {
+		return;
+	}
+
+	running = true;
+	runStarted = Number(startedAt) || Date.now();
+	cmdEcho.textContent = '\u203a ' + command;
+	cmdField.readOnly = true;
+	updateFakeCaret();
+	setRunStatus(Math.round((Date.now() - runStarted) / 1000) + 's', 'run');
+	startRunClock();
+}
+
+function markRunStopping() {
 	clearInterval(runTick);
-	runTick = setInterval(() => {
-		setRunStatus(Math.round((Date.now() - runStarted) / 1000) + 's', 'run');
-	}, 250);
+	runTick = undefined;
+	setRunStatus('stopping\u2026', 'run');
+}
+
+function markRunRunning() {
+	if (!running) {
+		return;
+	}
+	setRunStatus(Math.round((Date.now() - runStarted) / 1000) + 's', 'run');
+	startRunClock();
 }
 
 function endRunUi(code) {
@@ -1194,6 +1232,7 @@ cmdField.addEventListener('keydown', (event) => {	if (running) {
 		if (event.ctrlKey && (event.key === 'c' || event.key === 'C')) {
 			event.preventDefault();
 			send({ type: 'run-cancel' });
+			markRunStopping();
 		}
 		return;
 	}
