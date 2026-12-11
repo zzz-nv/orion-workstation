@@ -198,6 +198,21 @@ button {
 	background: rgba(122, 162, 247, 0.2);
 }
 
+/* Same treatment as history, but a quieter slate and a bit more presence. */
+.settings-btn {
+	margin-left: 1.2em;
+	padding: 0.4em 0.9em;
+	font-size: 0.85em;
+	color: #aeb9c7;
+	background: rgba(154, 167, 184, 0.16);
+	border: 1px solid rgba(154, 167, 184, 0.48);
+}
+
+.ghost-btn.settings-btn:hover {
+	color: #d3dae3;
+	background: rgba(154, 167, 184, 0.26);
+}
+
 .icon-btn {
 	background: var(--raised);
 	border: 1px solid var(--line);

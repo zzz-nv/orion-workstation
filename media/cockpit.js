@@ -1596,6 +1596,7 @@ function closeSettings() {
 }
 
 settingsClose.addEventListener('click', closeSettings);
+document.getElementById('open-settings').addEventListener('click', openSettings);
 
 document.addEventListener('keydown', (event) => {
 	if (event.key === 'Escape' && !settingsOverlay.hidden) {
