@@ -47,6 +47,9 @@ let activeRunCommand = '';
 let activeRunStarted = 0;
 let runStopping = false;
 let runStopTimer: NodeJS.Timeout | undefined;
+let resetting = false;
+let resetTimer: NodeJS.Timeout | undefined;
+let resetGeneration = 0;
 let servers: ServerConfig[] = [];
 const runningServers = new Map<string, PtySession>();
 const stoppingServers = new Set<string>();
@@ -286,6 +289,61 @@ function clearRunStopTimer() {
 	}
 }
 
+function clearResetTimer() {
+	if (resetTimer) {
+		clearTimeout(resetTimer);
+		resetTimer = undefined;
+	}
+}
+
+function finishReset() {
+	if (!resetting) {
+		return;
+	}
+	resetting = false;
+	clearResetTimer();
+	server?.send({ type: 'reset-done' });
+}
+
+function checkResetDone() {
+	if (resetting && !activeRunPty && runningServers.size === 0) {
+		finishReset();
+	}
+}
+
+/** The panic button: stop the command, every server, and let the page wipe. */
+function resetEverything() {
+	if (resetting) {
+		return;
+	}
+
+	resetting = true;
+	resetGeneration += 1;
+
+	if (activeRunPty) {
+		runStopping = true;
+		activeRunPty.cancel();
+		clearRunStopTimer();
+		server?.send({ type: 'run-stopping' });
+	}
+
+	for (const id of [...runningServers.keys()]) {
+		stopServerById(id);
+	}
+
+	clearResetTimer();
+	resetTimer = setTimeout(() => {
+		if (!resetting) {
+			return;
+		}
+		resetting = false;
+		runStopping = false;
+		server?.send({ type: 'reset-failed' });
+	}, 5000);
+
+	checkResetDone();
+}
+
 function persistPids() {
 	const folder = folderPath();
 	if (!folder) {
@@ -345,6 +403,7 @@ function startServerById(id: string) {
 				tone: ok ? 'plain' : 'error',
 			});
 			pushServers();
+			checkResetDone();
 		},
 	});
 
@@ -460,8 +519,14 @@ function handleMessage(message: unknown) {
 	}
 
 	if (payload.type === 'server-restart' && typeof payload.id === 'string') {
-		stopServerById(payload.id);
-		setTimeout(() => startServerById(payload.id as string), 600);
+		const id = payload.id;
+		stopServerById(id);
+		const generation = resetGeneration;
+		setTimeout(() => {
+			if (generation === resetGeneration) {
+				startServerById(id);
+			}
+		}, 600);
 		return;
 	}
 
@@ -495,6 +560,7 @@ function handleMessage(message: unknown) {
 					persistPids();
 					server?.send({ type: 'term-end', source: 'cmd', code });
 					server?.send({ type: 'run-end', code });
+					checkResetDone();
 				},
 			}) ?? undefined;
 
@@ -539,6 +605,11 @@ function handleMessage(message: unknown) {
 			runStopping = false;
 			server?.send({ type: 'run-stop-failed' });
 		}, 5000);
+		return;
+	}
+
+	if (payload.type === 'reset-terminal') {
+		resetEverything();
 		return;
 	}
 
@@ -1050,6 +1121,7 @@ export function activate(context: vscode.ExtensionContext) {
 
 export function deactivate() {
 	clearRunStopTimer();
+	clearResetTimer();
 	if (activeRunPty) {
 		activeRunPty.cancel();
 		activeRunPty = undefined;

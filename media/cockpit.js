@@ -154,6 +154,16 @@ function handleMessage(message) {
 		finishLive(message.source || 'cmd', message.code);
 	} else if (message.type === 'run-end') {
 		endRunUi(message.code);
+	} else if (message.type === 'reset-done') {
+		resetPending = false;
+		resetOutput();
+		resetPrompt();
+	} else if (message.type === 'reset-failed') {
+		resetPending = false;
+		if (running) {
+			markRunRunning();
+		}
+		addEntry({ source: 'cmd', text: 'could not stop everything', tone: 'error' });
 	} else if (message.type === 'run-refused') {
 		setRunStatus('refused', 'err');
 	} else if (message.type === 'git-log') {
@@ -1134,6 +1144,7 @@ function updateLiveCaret() {
 	liveCaret.hidden = false;
 }
 let running = false;
+let resetPending = false;
 let runTick = undefined;
 let runStarted = 0;
 
@@ -1209,6 +1220,14 @@ function endRunUi(code) {
 		setRunStatus('\u2717 exit ' + code + ' \u00b7 ' + seconds, 'err');
 	}
 
+	cmdField.focus();
+}
+
+function resetPrompt() {
+	cmdEcho.textContent = '\u203a';
+	setRunStatus('', '');
+	cmdField.value = '';
+	updateFakeCaret();
 	cmdField.focus();
 }
 
@@ -1985,6 +2004,11 @@ function makeLivePane(source) {
 }
 
 function writeTerm(source, data) {
+	// A reset in progress must not refill the console before everything dies.
+	if (resetPending) {
+		return;
+	}
+
 	let pane = livePanes.get(source);
 	if (!pane) {
 		pane = makeLivePane(source);
@@ -2046,6 +2070,10 @@ function textPane(source, text, tone, detail, event) {
 }
 
 function addEntry(entry) {
+	if (resetPending) {
+		return;
+	}
+
 	const source = entry.source || 'cmd';
 
 	// Detail lines belong to the action above them: one message, not one per line.
@@ -2067,6 +2095,9 @@ function addEntry(entry) {
 
 /** A status transition, shown in All instead of the raw server stream. */
 function addEvent(source, text, tone) {
+	if (resetPending) {
+		return;
+	}
 	textPane(source, text || '', tone || 'plain', false, true);
 }
 
@@ -2212,20 +2243,24 @@ document.getElementById('clear-output').addEventListener('click', () => {
 });
 
 document.getElementById('reset-output').addEventListener('click', async () => {
-	const ok = await confirmAction('Reset the terminal? This clears the log and the prompt.', 'Reset');
+	if (resetPending) {
+		return;
+	}
+
+	const ok = await confirmAction(
+		'Reset the terminal? This stops the command and all servers, then clears the log and the prompt.',
+		'Reset'
+	);
 	if (!ok) {
 		return;
 	}
 
+	resetPending = true;
 	resetOutput();
-
-	if (!running) {
-		cmdEcho.textContent = '\u203a';
-		setRunStatus('', '');
-		cmdField.value = '';
-		updateFakeCaret();
-		cmdField.focus();
+	if (running) {
+		markRunStopping();
 	}
+	send({ type: 'reset-terminal' });
 });
 
 renderPushToggle();
