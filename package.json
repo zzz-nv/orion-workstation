@@ -5,6 +5,7 @@
   "version": "0.1.0",
   "publisher": "zzz-nv",
   "license": "MIT",
+  "icon": "media/icon.png",
   "engines": {
     "vscode": "^1.146.0"
   },
