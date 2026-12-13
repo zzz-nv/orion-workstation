@@ -1,10 +1,8 @@
 <p align="center">
-  <img src="media/icon.svg" width="128" height="128" alt="Orion" />
+  <img src="media/orion.svg" width="96" alt="Orion" />
 </p>
 
 <h1 align="center">Orion</h1>
-
-<p align="center">The Developer Cockpit.</p>
 
 <p align="center">
   <a href="https://github.com/zzz-nv/orion-workstation/releases">
