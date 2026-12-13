@@ -21,13 +21,18 @@ export function readProcesses(folder: string): ProcessRecord[] {
 		if (!Array.isArray(parsed)) {
 			return [];
 		}
-		return parsed.filter(
-			(entry): entry is ProcessRecord =>
-				Boolean(entry) &&
-				typeof (entry as ProcessRecord).id === 'string' &&
-				typeof (entry as ProcessRecord).pid === 'number' &&
-				typeof (entry as ProcessRecord).command === 'string'
-		);
+		return parsed.filter((entry): entry is ProcessRecord => {
+			const record = entry as Partial<ProcessRecord> | null;
+			return (
+				Boolean(record) &&
+				typeof record?.id === 'string' &&
+				typeof record?.pid === 'number' &&
+				Number.isInteger(record.pid) &&
+				record.pid > 0 &&
+				typeof record?.command === 'string' &&
+				record.command.trim().length > 0
+			);
+		});
 	} catch {
 		return [];
 	}
@@ -94,12 +99,17 @@ export async function reapOrphans(folder: string): Promise<void> {
 		return;
 	}
 
+	// pids.json lives in the workspace, so it is untrusted input. Only a process
+	// whose command line is one of our PTY helpers is ours to kill; anything
+	// else (a crafted file, a reused PID) is left alone.
+	const helper = path.join(__dirname, 'pty-host.js');
+
 	for (const record of records) {
 		if (!isAlive(record.pid)) {
 			continue;
 		}
 		const line = await commandLine(record.pid);
-		if (!line || !line.includes(record.command)) {
+		if (!line || !line.includes(helper) || !line.includes(record.command)) {
 			continue;
 		}
 		await killTree(record.pid);
