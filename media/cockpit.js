@@ -29,6 +29,10 @@ function applyTheme(surfaces) {
 		for (const prop of THEME_PROPS) {
 			root.style.removeProperty(prop);
 		}
+		ansiPalette = ANSI_COLORS.slice();
+		for (const pane of livePanes.values()) {
+			pane.signature = '';
+		}
 		return;
 	}
 
@@ -134,9 +138,17 @@ function handleMessage(message) {
 	} else if (message.type === 'branches') {
 		renderBranches(message.list);
 	} else if (message.type === 'settings') {
-		pushAfterCommit = Boolean(message.state && message.state.autoPush);
+		settingsState = message.state || {};
+		if (Array.isArray(message.schema)) {
+			settingsSchema = message.schema;
+		}
+		pushAfterCommit = Boolean(settingsState.autoPush);
 		renderPushToggle();
-		syncUiScale(message.state && message.state.uiScale);
+		syncUiScale(settingsState.uiScale);
+		applyLayout(settingsState.layout);
+		if (!settingsOverlay.hidden) {
+			renderSettingsSection();
+		}
 	} else if (message.type === 'cwd') {
 		cmdRoot.textContent = message.name || '';
 		cmdRoot.title = message.name || '';
@@ -1597,6 +1609,162 @@ const settingsLabels = {
 	console: 'Console',
 };
 let settingsSection = 'cockpit';
+let settingsSchema = [];
+let settingsState = {};
+
+const LAYOUTS = ['notes-git-servers', 'notes-servers-git', 'git-notes-servers', 'git-servers-notes', 'servers-notes-git', 'servers-git-notes'];
+const DEFAULT_LAYOUT = 'notes-git-servers';
+const LAYOUT_PANEL_WIDTHS = { notes: 47, git: 33, servers: 20 };
+
+function applyLayout(value) {
+	const cockpit = document.querySelector('.cockpit');
+	if (!cockpit) {
+		return;
+	}
+	cockpit.dataset.layout = LAYOUTS.includes(value) ? value : DEFAULT_LAYOUT;
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const LAYOUT_ICON_START_X = 58;
+const LAYOUT_ICON_PANEL_GAP = 14;
+const LAYOUT_ICON_PANEL_SPACE = 1056;
+
+function svgNode(tag, attrs) {
+	const node = document.createElementNS(SVG_NS, tag);
+	for (const [key, value] of Object.entries(attrs || {})) {
+		node.setAttribute(key, String(value));
+	}
+	return node;
+}
+
+function panelGlyph(panel, tx, ty) {
+	const g = svgNode('g', { transform: `translate(${tx},${ty})` });
+
+	if (panel === 'notes') {
+		g.append(
+			svgNode('path', {
+				d: 'M-31 -43 H13 L34 -22 V42 Q34 49 27 49 H-31 Q-38 49 -38 42 V-36 Q-38 -43 -31 -43 Z',
+				class: 'lp-icon',
+			}),
+			svgNode('path', { d: 'M13 -43 V-22 H34', class: 'lp-cut-line' }),
+			svgNode('path', { d: 'M-22 -12 H18 M-22 5 H18 M-22 22 H9', class: 'lp-cut-line' })
+		);
+	} else if (panel === 'git') {
+		g.setAttribute('class', 'lp-glyph-stroke');
+		g.append(
+			svgNode('path', { d: 'M-20 -34 V34' }),
+			svgNode('path', { d: 'M-20 2 C-20 -7 3 -7 20 -25' }),
+			svgNode('circle', { cx: -20, cy: -36, r: 10, class: 'lp-cut-fill' }),
+			svgNode('circle', { cx: -20, cy: 36, r: 10, class: 'lp-cut-fill' }),
+			svgNode('circle', { cx: 22, cy: -28, r: 10, class: 'lp-cut-fill' })
+		);
+	} else if (panel === 'servers') {
+		g.append(
+			svgNode('rect', { x: -39, y: -29, width: 78, height: 25, rx: 8, class: 'lp-icon' }),
+			svgNode('rect', { x: -39, y: 6, width: 78, height: 25, rx: 8, class: 'lp-icon' }),
+			svgNode('circle', { cx: -24, cy: -16.5, r: 4.5, class: 'lp-cut-fill' }),
+			svgNode('circle', { cx: -24, cy: 18.5, r: 4.5, class: 'lp-cut-fill' }),
+			svgNode('path', { d: 'M-11 -16.5 H24 M-11 18.5 H24', class: 'lp-cut-stroke' })
+		);
+	}
+
+	return g;
+}
+
+function makeLayoutIcon(value) {
+	const svg = svgNode('svg', {
+		viewBox: '0 0 1200 800',
+		class: 'layout-icon',
+		'aria-hidden': 'true',
+		focusable: 'false',
+	});
+	svg.append(svgNode('rect', { x: 36, y: 24, width: 1128, height: 752, rx: 30, class: 'lp-window' }));
+
+	let x = LAYOUT_ICON_START_X;
+	for (const panel of String(value).split('-')) {
+		const width = (LAYOUT_ICON_PANEL_SPACE * (LAYOUT_PANEL_WIDTHS[panel] || 1)) / 100;
+		svg.append(
+			svgNode('rect', { x: x.toFixed(2), y: 56, width: width.toFixed(2), height: 174, rx: 20, class: 'lp-panel' })
+		);
+		svg.append(panelGlyph(panel, (x + width / 2).toFixed(2), 143));
+		x += width + LAYOUT_ICON_PANEL_GAP;
+	}
+
+	svg.append(
+		svgNode('rect', { x: 58, y: 248, width: 1084, height: 398, rx: 18, class: 'lp-console' }),
+		svgNode('rect', { x: 82, y: 278, width: 8, height: 42, rx: 4, class: 'lp-accent' }),
+		svgNode('rect', { x: 58, y: 662, width: 1084, height: 70, rx: 16, class: 'lp-panel' }),
+		svgNode('rect', { x: 78, y: 680, width: 1018, height: 34, rx: 10, class: 'lp-input' }),
+		svgNode('path', { d: 'M1110 686 L1124 697 L1110 708', class: 'lp-chevron' })
+	);
+
+	return svg;
+}
+
+function renderSettingControl(def) {
+	if (def.type === 'toggle') {
+		const on = Boolean(settingsState[def.key]);
+		const button = document.createElement('button');
+		button.type = 'button';
+		button.className = 'switch' + (on ? ' is-on' : '');
+		button.setAttribute('role', 'switch');
+		button.setAttribute('aria-checked', String(on));
+		const knob = document.createElement('span');
+		knob.className = 'knob';
+		button.append(knob);
+		button.addEventListener('click', () => {
+			const next = !Boolean(settingsState[def.key]);
+			settingsState[def.key] = next;
+			send({ type: 'set-setting', key: def.key, value: next });
+			renderSettingsSection();
+		});
+		return button;
+	}
+
+	if (def.type === 'choice') {
+		const wrap = document.createElement('div');
+		wrap.className = 'segmented';
+		for (const option of def.options || []) {
+			const button = document.createElement('button');
+			button.type = 'button';
+			button.textContent = option.label;
+			button.classList.toggle('is-active', settingsState[def.key] === option.value);
+			button.addEventListener('click', () => {
+				settingsState[def.key] = option.value;
+				send({ type: 'set-setting', key: def.key, value: option.value });
+				renderSettingsSection();
+			});
+			wrap.append(button);
+		}
+		return wrap;
+	}
+
+	if (def.type === 'layout') {
+		const grid = document.createElement('div');
+		grid.className = 'layout-grid';
+		for (const option of def.options || []) {
+			const card = document.createElement('button');
+			card.type = 'button';
+			card.className = 'layout-card' + (settingsState[def.key] === option.value ? ' is-active' : '');
+			card.title = option.label;
+			card.setAttribute('aria-label', option.label);
+			card.setAttribute('aria-pressed', String(settingsState[def.key] === option.value));
+
+			card.append(makeLayoutIcon(option.value));
+
+			card.addEventListener('click', () => {
+				settingsState[def.key] = option.value;
+				applyLayout(option.value);
+				send({ type: 'set-setting', key: def.key, value: option.value });
+				renderSettingsSection();
+			});
+			grid.append(card);
+		}
+		return grid;
+	}
+
+	return document.createElement('span');
+}
 
 function renderSettingsSection() {
 	for (const tab of settingsTabs) {
@@ -1607,11 +1775,65 @@ function renderSettingsSection() {
 	title.className = 'settings-section-title';
 	title.textContent = settingsLabels[settingsSection] ?? settingsSection;
 
-	const empty = document.createElement('div');
-	empty.className = 'settings-empty';
-	empty.textContent = 'No settings here yet.';
+	const defs = settingsSchema.filter((def) => def.section === settingsSection);
+	if (defs.length === 0) {
+		const empty = document.createElement('div');
+		empty.className = 'settings-empty';
+		empty.textContent = 'No settings here yet.';
+		settingsContent.replaceChildren(title, empty);
+		return;
+	}
 
-	settingsContent.replaceChildren(title, empty);
+	const groups = new Map();
+	for (const def of defs) {
+		const name = def.group || '';
+		if (!groups.has(name)) {
+			groups.set(name, []);
+		}
+		groups.get(name).push(def);
+	}
+
+	const nodes = [title];
+	for (const [name, list] of groups) {
+		const group = document.createElement('div');
+		group.className = 'setting-group';
+
+		if (name) {
+			const heading = document.createElement('div');
+			heading.className = 'setting-group-title';
+			heading.textContent = name;
+			group.append(heading);
+		}
+
+		for (const def of list) {
+			const row = document.createElement('div');
+			row.className = 'setting-row' + (def.type === 'toggle' ? ' is-inline' : '');
+
+			const text = document.createElement('div');
+			text.className = 'setting-text';
+			const label = document.createElement('div');
+			label.className = 'setting-label';
+			label.textContent = def.label;
+			text.append(label);
+			if (def.description) {
+				const desc = document.createElement('div');
+				desc.className = 'setting-desc';
+				desc.textContent = def.description;
+				text.append(desc);
+			}
+
+			const control = document.createElement('div');
+			control.className = 'setting-control';
+			control.append(renderSettingControl(def));
+
+			row.append(text, control);
+			group.append(row);
+		}
+
+		nodes.push(group);
+	}
+
+	settingsContent.replaceChildren(...nodes);
 }
 
 for (const tab of settingsTabs) {
@@ -1758,10 +1980,8 @@ function applyUiScale(scale) {
 		return;
 	}
 
-	const offset = UI_SCALES.indexOf(scale) - UI_BASE_INDEX;
 	currentUiScale = scale;
 	document.documentElement.style.fontSize = `${BASE_FONT_PX * scale}px`;
-	document.title = `Orion \u00b7 ${offset === 0 ? 'base' : offset > 0 ? `+${offset}` : offset}`;
 	measureConsoleFont();
 
 	for (const pane of livePanes.values()) {

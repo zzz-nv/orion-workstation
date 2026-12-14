@@ -1,8 +1,77 @@
 import * as vscode from 'vscode';
 
+export const UI_SCALES = [0.85, 1, 1.15, 1.3, 1.45, 1.6, 1.75];
+export const DEFAULT_UI_SCALE = 1.3;
+const UI_SCALE_LABELS = ['50%', '60%', '75%', '100%', '125%', '150%', '200%'];
+
+/** Every order of the three top panels. Widths travel with the panel. */
+export const LAYOUTS = [
+	'notes-git-servers',
+	'notes-servers-git',
+	'git-notes-servers',
+	'git-servers-notes',
+	'servers-notes-git',
+	'servers-git-notes',
+];
+export const DEFAULT_LAYOUT = 'notes-git-servers';
+const PANEL_NAMES: Record<string, string> = { notes: 'Notes', git: 'Git', servers: 'Servers' };
+const layoutLabel = (value: string) =>
+	value
+		.split('-')
+		.map((panel) => PANEL_NAMES[panel] ?? panel)
+		.join(' \u00b7 ');
+
+export interface SettingOption {
+	value: string | number;
+	label: string;
+}
+
+export interface SettingDef {
+	key: string;
+	section: string;
+	group?: string;
+	label: string;
+	description?: string;
+	type: 'toggle' | 'choice' | 'layout' | 'number' | 'text';
+	storage: 'config' | 'store';
+	options?: SettingOption[];
+}
+
+/** Every cockpit setting is declared here; the page renders controls from this. */
+export const SETTINGS_SCHEMA: SettingDef[] = [
+	{
+		key: 'layout',
+		section: 'cockpit',
+		group: 'Layout',
+		label: 'Panel layout',
+		description: 'Where the Notes, Git and Servers panels sit. Panel sizes stay the same.',
+		type: 'layout',
+		storage: 'config',
+		options: LAYOUTS.map((value) => ({ value, label: layoutLabel(value) })),
+	},
+	{
+		key: 'uiScale',
+		section: 'cockpit',
+		group: 'Layout',
+		label: 'UI scale',
+		type: 'choice',
+		storage: 'config',
+		options: UI_SCALES.map((value, index) => ({ value, label: UI_SCALE_LABELS[index] })),
+	},
+	{
+		key: 'followTheme',
+		section: 'cockpit',
+		group: 'Appearance',
+		label: 'Follow VS Code theme',
+		description: 'Use the active VS Code theme colours. Off keeps the built-in dark palette.',
+		type: 'toggle',
+		storage: 'config',
+	},
+];
+
 /**
- * Every cockpit setting lives here. Add a default, add it to the interface,
- * and it is persisted, validated and pushed to the UI automatically.
+ * Settings kept in the extension's own storage (feature knobs). Config-backed
+ * settings live in VS Code configuration instead and are declared above.
  */
 export interface Settings {
 	autoPush: boolean;

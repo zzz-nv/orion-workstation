@@ -22,7 +22,7 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 <title>Orion</title>
 </head>
 <body>
-<div class="cockpit">
+<div class="cockpit" data-layout="notes-git-servers">
 
 	<section class="zone zone-servers">
 		<header class="zone-head">

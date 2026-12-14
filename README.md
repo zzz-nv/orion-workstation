@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="media/orion.svg" width="96" alt="Orion" />
+  <img src="media/readme-icon.png" width="96" alt="Orion" />
 </p>
 
 <h1 align="center">Orion</h1>

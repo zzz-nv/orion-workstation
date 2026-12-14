@@ -7,7 +7,7 @@ import { OrionServer, startServer } from './server';
 import { reapOrphans, writeProcesses } from './reap';
 import { loadServers, saveServers, ServerConfig } from './servers';
 import { createNote, deleteNote, ensureExcluded, listNotes, readNote, renameNote, writeNote } from './notes';
-import { SettingsStore } from './settings';
+import { DEFAULT_LAYOUT, DEFAULT_UI_SCALE, LAYOUTS, SETTINGS_SCHEMA, SettingDef, SettingsStore, UI_SCALES } from './settings';
 import { PtySession, startPty } from './pty';
 import { resolveThemeSurfaces } from './theme';
 
@@ -16,9 +16,6 @@ let pendingView = '';
 const COCKPIT_PORT = 47110;
 const NOTE_LIMIT = 15;
 const TOKEN_KEY = 'orion.token';
-/** The five cockpit scale steps, as multiples of VS Code's 13px UI text. */
-const UI_SCALES = [0.85, 1, 1.15, 1.3, 1.45, 1.6, 1.75];
-const DEFAULT_UI_SCALE = 1.3;
 
 function cockpitToken(context: vscode.ExtensionContext): string {
 	const saved = context.globalState.get<string>(TOKEN_KEY);
@@ -198,13 +195,43 @@ function readUiScale(): number {
 	return UI_SCALES.includes(value) ? value : DEFAULT_UI_SCALE;
 }
 
+function readFollowTheme(): boolean {
+	return vscode.workspace.getConfiguration('orion').get<boolean>('followTheme', true);
+}
+
+function readLayout(): string {
+	const value = vscode.workspace.getConfiguration('orion').get<string>('layout', DEFAULT_LAYOUT);
+	return LAYOUTS.includes(value) ? value : DEFAULT_LAYOUT;
+}
+
+function validSettingValue(def: SettingDef, value: unknown): boolean {
+	if (def.type === 'toggle') {
+		return typeof value === 'boolean';
+	}
+	if (def.type === 'choice' || def.type === 'layout') {
+		return Boolean(def.options?.some((option) => option.value === value));
+	}
+	if (def.type === 'number') {
+		return typeof value === 'number' && Number.isFinite(value);
+	}
+	if (def.type === 'text') {
+		return typeof value === 'string';
+	}
+	return false;
+}
+
 function pushSettings() {
-	const state = { ...(settings?.get() ?? { autoPush: false }), uiScale: readUiScale() };
-	server?.send({ type: 'settings', state });
+	const state = {
+		...(settings?.get() ?? { autoPush: false }),
+		uiScale: readUiScale(),
+		followTheme: readFollowTheme(),
+		layout: readLayout(),
+	};
+	server?.send({ type: 'settings', state, schema: SETTINGS_SCHEMA });
 }
 
 function pushTheme() {
-	server?.send({ type: 'theme', surfaces: resolveThemeSurfaces() });
+	server?.send({ type: 'theme', surfaces: readFollowTheme() ? resolveThemeSurfaces() : null });
 }
 
 function folderPath(): string | undefined {
@@ -689,8 +716,22 @@ function handleMessage(message: unknown) {
 		return;
 	}
 
-	if (payload.type === 'set-setting') {
-		if (!settings || typeof payload.key !== 'string') {
+	if (payload.type === 'set-setting' && typeof payload.key === 'string') {
+		const def = SETTINGS_SCHEMA.find((entry) => entry.key === payload.key);
+
+		if (def?.storage === 'config') {
+			if (!validSettingValue(def, payload.value)) {
+				return;
+			}
+			void Promise.resolve(
+				vscode.workspace.getConfiguration('orion').update(def.key, payload.value, vscode.ConfigurationTarget.Global)
+			).catch((error) => {
+				console.error('orion: could not save setting', error);
+			});
+			return;
+		}
+
+		if (!settings) {
 			return;
 		}
 		settings
@@ -1219,8 +1260,12 @@ export function activate(context: vscode.ExtensionContext) {
 			if (event.affectsConfiguration('workbench.colorTheme')) {
 				pushTheme();
 			}
-			if (event.affectsConfiguration('orion.uiScale')) {
+			if (event.affectsConfiguration('orion.uiScale') || event.affectsConfiguration('orion.layout')) {
 				pushSettings();
+			}
+			if (event.affectsConfiguration('orion.followTheme')) {
+				pushSettings();
+				pushTheme();
 			}
 		})
 	);

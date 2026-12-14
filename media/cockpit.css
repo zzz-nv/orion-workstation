@@ -60,11 +60,59 @@ button {
 	gap: 1px;
 	background: var(--line-soft);
 	/* Tracks are fractions, not em: changing the UI scale must not move the
-	   panel boundaries. These ratios are the base layout. */
+	   panel boundaries. Widths travel with the panel in every layout. */
 	grid-template-columns: minmax(0, 47fr) minmax(0, 33fr) minmax(0, 20fr);
 	grid-template-rows: minmax(0, 58fr) minmax(0, 34fr) minmax(0, 8fr);
 	grid-template-areas:
 		"notes git servers"
+		"output output output"
+		"cmd cmd cmd";
+}
+
+.cockpit[data-layout="notes-git-servers"] {
+	grid-template-columns: minmax(0, 47fr) minmax(0, 33fr) minmax(0, 20fr);
+	grid-template-areas:
+		"notes git servers"
+		"output output output"
+		"cmd cmd cmd";
+}
+
+.cockpit[data-layout="notes-servers-git"] {
+	grid-template-columns: minmax(0, 47fr) minmax(0, 20fr) minmax(0, 33fr);
+	grid-template-areas:
+		"notes servers git"
+		"output output output"
+		"cmd cmd cmd";
+}
+
+.cockpit[data-layout="git-notes-servers"] {
+	grid-template-columns: minmax(0, 33fr) minmax(0, 47fr) minmax(0, 20fr);
+	grid-template-areas:
+		"git notes servers"
+		"output output output"
+		"cmd cmd cmd";
+}
+
+.cockpit[data-layout="git-servers-notes"] {
+	grid-template-columns: minmax(0, 33fr) minmax(0, 20fr) minmax(0, 47fr);
+	grid-template-areas:
+		"git servers notes"
+		"output output output"
+		"cmd cmd cmd";
+}
+
+.cockpit[data-layout="servers-notes-git"] {
+	grid-template-columns: minmax(0, 20fr) minmax(0, 47fr) minmax(0, 33fr);
+	grid-template-areas:
+		"servers notes git"
+		"output output output"
+		"cmd cmd cmd";
+}
+
+.cockpit[data-layout="servers-git-notes"] {
+	grid-template-columns: minmax(0, 20fr) minmax(0, 33fr) minmax(0, 47fr);
+	grid-template-areas:
+		"servers git notes"
 		"output output output"
 		"cmd cmd cmd";
 }
@@ -91,7 +139,7 @@ button {
 }
 
 @media (max-width: 1200px) {
-	.cockpit {
+	.cockpit[data-layout] {
 		grid-template-columns: 19em minmax(0, 1fr);
 		grid-template-areas:
 			"servers git"
@@ -819,8 +867,8 @@ button {
 	flex-direction: column;
 	width: 54em;
 	max-width: calc(100vw - 4em);
-	height: 34em;
-	max-height: 76vh;
+	height: 39em;
+	max-height: 90vh;
 	background: var(--panel);
 	border: 1px solid var(--line);
 	border-radius: 8px;
@@ -832,8 +880,7 @@ button {
 	display: flex;
 	align-items: center;
 	gap: 0.6em;
-	padding: 0.6em 0.7em 0.6em 1.1em;
-	border-bottom: 1px solid var(--line);
+	padding: 0.7em 0.7em 0.7em 1.1em;
 }
 
 .settings-body {
@@ -847,9 +894,8 @@ button {
 	display: flex;
 	flex-direction: column;
 	gap: 0.15em;
-	padding: 0.8em 0.6em;
+	padding: 0.9em 0.6em;
 	background: var(--panel-2);
-	border-right: 1px solid var(--line);
 	overflow-y: auto;
 }
 
@@ -874,20 +920,217 @@ button {
 }
 
 .settings-content {
-	padding: 1.2em 1.6em;
+	padding: 1.3em 1.8em 1.5em;
 	overflow-y: auto;
 }
 
 .settings-section-title {
 	color: var(--text);
-	font-size: 1em;
-	font-weight: 600;
-	margin-bottom: 0.6em;
+	font-size: 1.3em;
+	font-weight: 700;
+	line-height: 1.2;
+	margin-bottom: 0.9em;
 }
 
 .settings-empty {
 	color: var(--faint);
 	font-size: 0.95em;
+}
+
+.setting-group {
+	margin-bottom: 1.7em;
+}
+
+.setting-group:last-child {
+	margin-bottom: 0;
+}
+
+.setting-group-title {
+	font-size: 0.78em;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--faint);
+	margin-bottom: 0.65em;
+}
+
+.setting-row {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 0.6em;
+}
+
+.setting-row + .setting-row {
+	margin-top: 1.3em;
+}
+
+.setting-row.is-inline {
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1.4em;
+}
+
+.setting-text {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.setting-label {
+	color: var(--text);
+	font-size: 0.95em;
+}
+
+.setting-desc {
+	color: var(--faint);
+	font-size: 0.82em;
+	line-height: 1.35;
+	margin-top: 0.2em;
+}
+
+.setting-control {
+	flex: 0 0 auto;
+	display: flex;
+	align-items: center;
+}
+
+.segmented {
+	display: inline-flex;
+	border: 1px solid var(--line);
+	border-radius: 5px;
+	overflow: hidden;
+}
+
+.segmented button {
+	background: none;
+	border: 0;
+	border-right: 1px solid var(--line);
+	padding: 0.42em 0.78em;
+	color: var(--dim);
+	font-size: 0.9em;
+}
+
+.segmented button:last-child {
+	border-right: 0;
+}
+
+.segmented button:hover {
+	color: var(--text);
+	background: var(--raised);
+}
+
+.segmented button.is-active {
+	color: var(--text);
+	background: var(--raised);
+	box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.layout-grid {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 0.7em;
+	width: 100%;
+}
+
+.layout-card {
+	display: block;
+	padding: 0.38em;
+	background: transparent;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	transition: background 120ms ease, border-color 120ms ease;
+}
+
+.layout-card:hover {
+	background: var(--raised);
+	border-color: var(--faint);
+}
+
+.layout-card:focus-visible {
+	outline: 1px solid var(--accent);
+	outline-offset: 1px;
+}
+
+.layout-card.is-active {
+	border-color: var(--accent);
+	background: var(--raised);
+	box-shadow: 0 0 0 1px var(--accent);
+}
+
+.layout-icon {
+	display: block;
+	width: 100%;
+	height: auto;
+	--lp-panel: color-mix(in srgb, var(--text) 15%, var(--panel-2));
+	--lp-console: color-mix(in srgb, var(--text) 6%, var(--panel-2));
+	--lp-input: color-mix(in srgb, var(--text) 12%, var(--panel-2));
+	--lp-icon: var(--dim);
+}
+
+.lp-window {
+	fill: var(--panel-2);
+	stroke: color-mix(in srgb, var(--text) 24%, var(--panel-2));
+	stroke-width: 6;
+}
+
+.lp-panel {
+	fill: var(--lp-panel);
+	stroke: color-mix(in srgb, var(--text) 22%, var(--panel-2));
+	stroke-width: 4;
+}
+
+.lp-console {
+	fill: var(--lp-console);
+	stroke: color-mix(in srgb, var(--text) 18%, var(--panel-2));
+	stroke-width: 4;
+}
+
+.lp-accent {
+	fill: var(--accent);
+}
+
+.lp-input {
+	fill: var(--lp-input);
+}
+
+.lp-icon {
+	fill: var(--lp-icon);
+}
+
+.lp-chevron {
+	fill: none;
+	stroke: var(--lp-icon);
+	stroke-width: 5;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.lp-cut-line {
+	fill: none;
+	stroke: var(--lp-panel);
+	stroke-width: 6;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.lp-glyph-stroke {
+	fill: none;
+	stroke: var(--lp-icon);
+	stroke-width: 8;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.lp-cut-fill {
+	fill: var(--lp-panel);
+}
+
+.lp-cut-stroke {
+	fill: none;
+	stroke: var(--lp-panel);
+	stroke-width: 4;
+	stroke-linecap: round;
 }
 
 .commit-row {
