@@ -1608,6 +1608,10 @@ const settingsLabels = {
 	servers: 'Servers',
 	console: 'Console',
 };
+
+const settingsDescriptions = {
+	cockpit: 'Layout, scale and theme for the cockpit window.',
+};
 let settingsSection = 'cockpit';
 let settingsSchema = [];
 let settingsState = {};
@@ -1743,14 +1747,24 @@ function renderSettingControl(def) {
 		const grid = document.createElement('div');
 		grid.className = 'layout-grid';
 		for (const option of def.options || []) {
+			const active = settingsState[def.key] === option.value;
 			const card = document.createElement('button');
 			card.type = 'button';
-			card.className = 'layout-card' + (settingsState[def.key] === option.value ? ' is-active' : '');
+			card.className = 'layout-card' + (active ? ' is-active' : '');
 			card.title = option.label;
 			card.setAttribute('aria-label', option.label);
-			card.setAttribute('aria-pressed', String(settingsState[def.key] === option.value));
+			card.setAttribute('aria-pressed', String(active));
 
 			card.append(makeLayoutIcon(option.value));
+
+			if (active) {
+				const check = document.createElement('span');
+				check.className = 'layout-check';
+				const icon = svgNode('svg', { viewBox: '0 0 16 16', 'aria-hidden': 'true' });
+				icon.append(svgNode('path', { d: 'M3.5 8.5 L6.5 11.5 L12.5 4.5' }));
+				check.append(icon);
+				card.append(check);
+			}
 
 			card.addEventListener('click', () => {
 				settingsState[def.key] = option.value;
@@ -1771,16 +1785,25 @@ function renderSettingsSection() {
 		tab.classList.toggle('is-active', tab.dataset.section === settingsSection);
 	}
 
+	const header = document.createElement('div');
+	header.className = 'settings-section-head';
 	const title = document.createElement('div');
 	title.className = 'settings-section-title';
 	title.textContent = settingsLabels[settingsSection] ?? settingsSection;
+	header.append(title);
+	if (settingsDescriptions[settingsSection]) {
+		const desc = document.createElement('div');
+		desc.className = 'settings-section-desc';
+		desc.textContent = settingsDescriptions[settingsSection];
+		header.append(desc);
+	}
 
 	const defs = settingsSchema.filter((def) => def.section === settingsSection);
 	if (defs.length === 0) {
 		const empty = document.createElement('div');
 		empty.className = 'settings-empty';
 		empty.textContent = 'No settings here yet.';
-		settingsContent.replaceChildren(title, empty);
+		settingsContent.replaceChildren(header, empty);
 		return;
 	}
 
@@ -1793,7 +1816,7 @@ function renderSettingsSection() {
 		groups.get(name).push(def);
 	}
 
-	const nodes = [title];
+	const nodes = [header];
 	for (const [name, list] of groups) {
 		const group = document.createElement('div');
 		group.className = 'setting-group';
@@ -1806,6 +1829,9 @@ function renderSettingsSection() {
 		}
 
 		for (const def of list) {
+			const card = document.createElement('div');
+			card.className = 'setting-card';
+
 			const row = document.createElement('div');
 			row.className = 'setting-row' + (def.type === 'toggle' ? ' is-inline' : '');
 
@@ -1827,7 +1853,8 @@ function renderSettingsSection() {
 			control.append(renderSettingControl(def));
 
 			row.append(text, control);
-			group.append(row);
+			card.append(row);
+			group.append(card);
 		}
 
 		nodes.push(group);

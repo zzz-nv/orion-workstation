@@ -42,9 +42,8 @@ export const SETTINGS_SCHEMA: SettingDef[] = [
 	{
 		key: 'layout',
 		section: 'cockpit',
-		group: 'Layout',
+		group: 'General',
 		label: 'Panel layout',
-		description: 'Where the Notes, Git and Servers panels sit. Panel sizes stay the same.',
 		type: 'layout',
 		storage: 'config',
 		options: LAYOUTS.map((value) => ({ value, label: layoutLabel(value) })),
@@ -52,7 +51,7 @@ export const SETTINGS_SCHEMA: SettingDef[] = [
 	{
 		key: 'uiScale',
 		section: 'cockpit',
-		group: 'Layout',
+		group: 'General',
 		label: 'UI scale',
 		type: 'choice',
 		storage: 'config',
@@ -61,7 +60,7 @@ export const SETTINGS_SCHEMA: SettingDef[] = [
 	{
 		key: 'followTheme',
 		section: 'cockpit',
-		group: 'Appearance',
+		group: 'General',
 		label: 'Follow VS Code theme',
 		description: 'Use the active VS Code theme colours. Off keeps the built-in dark palette.',
 		type: 'toggle',
