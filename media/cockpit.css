@@ -1,19 +1,66 @@
 :root {
+	/* ---- colour kit: every repeated colour is declared here ---- */
 	--bg: #0a0c0f;
 	--panel: #0f1216;
 	--panel-2: #11151a;
 	--line: #1d232b;
 	--line-soft: #171c22;
+	--line-strong: #3f4b5c;
+	--line-focus: #3a4552;
+	--sunken: #0b0e11;
+	--raised: #171c23;
+	--raised-hover: color-mix(in srgb, var(--text) 10%, var(--raised));
+	--hover-fill: color-mix(in srgb, var(--text) 8%, var(--panel));
 	--text: #ccd3dd;
 	--dim: #838c99;
 	--faint: #565f69;
 	--accent: #7aa2f7;
+	--accent-hover: #8fb2f9;
+	--accent-ink: #0a0c0f;
+	--accent-soft: rgba(122, 162, 247, 0.1);
+	--accent-soft-hover: rgba(122, 162, 247, 0.26);
+	--accent-line: rgba(122, 162, 247, 0.35);
+	--slate: #aeb9c7;
+	--slate-hover: #d3dae3;
+	--slate-soft: rgba(154, 167, 184, 0.16);
+	--slate-soft-hover: rgba(154, 167, 184, 0.32);
+	--slate-line: rgba(154, 167, 184, 0.48);
 	--green: #6fbf73;
+	--green-soft: rgba(111, 191, 115, 0.12);
+	--green-tint: rgba(111, 191, 115, 0.1);
 	--amber: #d9a45b;
+	--amber-tint: rgba(217, 164, 91, 0.1);
 	--red: #e06c75;
+	--danger-hover: #ef7f88;
+	--danger-ink: #14090a;
+	--purple: #b48ead;
+	--dot-off: #2b323b;
+	--switch-off: #1b232c;
+	--switch-on: #2c343e;
+	--scroll-thumb: rgba(255, 255, 255, 0.12);
+	--scroll-thumb-hover: rgba(255, 255, 255, 0.22);
+	--stripe: rgba(255, 255, 255, 0.09);
+	--scrim: rgba(0, 0, 0, 0.35);
+	--shadow-pop: 0 14px 30px rgba(0, 0, 0, 0.5);
+	--shadow-dialog: 0 24px 60px rgba(0, 0, 0, 0.55);
 	--mono: ui-monospace, "Cascadia Code", Consolas, monospace;
-	--sunken: #0b0e11;
-	--raised: #171c23;
+
+	/* ---- shape kit: radii, heights, markers ---- */
+	--radius-xs: 3px;
+	--radius-sm: 4px;
+	--radius-md: 5px;
+	--radius-pop: 6px;
+	--radius-lg: 8px;
+	--radius-xl: 10px;
+	--radius-round: 50%;
+	--control-h: 2.4em;
+	--control-h-sm: 1.9em;
+	--control-h-xs: 1.8em;
+	--control-px: 0.7em;
+	--field-bg: var(--bg);
+	--marker-bottom: inset 0 -2px 0 var(--accent);
+	--marker-left: inset 2px 0 0 var(--accent);
+
 	color-scheme: dark;
 }
 
@@ -51,6 +98,412 @@ button {
 	font-size: inherit;
 	color: inherit;
 	cursor: pointer;
+}
+
+/* ---------- UI kit ---------- */
+/*
+ * Every repeated control is declared here. Feature sections may place or size
+ * a control, but its colours, shape, hover and disabled states come from this
+ * layer and the tokens at the top of this file.
+ *
+ * Selection rule: raised surface + an accent marker. Horizontal choices
+ * (filters, segmented) use a bottom marker; vertical lists (nav, note and
+ * branch lists) use a left marker; cards use an accent border/check.
+ */
+
+button:focus-visible,
+select:focus-visible {
+	outline: 1px solid var(--accent);
+	outline-offset: 1px;
+}
+
+/* Quiet utility button: the default for ordinary actions. */
+.ghost-btn {
+	background: var(--raised);
+	border: 0;
+	padding: 0.3em 0.6em;
+	border-radius: var(--radius-md);
+	color: var(--dim);
+	font-size: 0.82em;
+	white-space: nowrap;
+	transition: color 120ms ease, background 120ms ease;
+}
+
+.ghost-btn:hover {
+	color: var(--text);
+	background: var(--raised-hover);
+}
+
+.ghost-btn:disabled {
+	opacity: 0.35;
+	cursor: default;
+	background: none;
+	color: var(--dim);
+	pointer-events: none;
+}
+
+/* Tinted feature shortcuts: history (accent) and settings (slate). */
+.ghost-btn.history-btn {
+	color: var(--accent);
+	background: var(--accent-soft);
+	border: 1px solid var(--accent-line);
+}
+
+.ghost-btn.history-btn:hover {
+	color: var(--accent);
+	background: var(--accent-soft-hover);
+}
+
+.ghost-btn.settings-btn {
+	margin-left: 1.2em;
+	padding: 0.4em 0.9em;
+	font-size: 0.85em;
+	color: var(--slate);
+	background: var(--slate-soft);
+	border: 1px solid var(--slate-line);
+}
+
+.ghost-btn.settings-btn:hover {
+	color: var(--slate-hover);
+	background: var(--slate-soft-hover);
+}
+
+/* Square icon buttons: toolbar size and inline row size. */
+.icon-btn {
+	background: var(--raised);
+	border: 1px solid var(--line);
+	width: 2em;
+	height: 2em;
+	line-height: 1;
+	padding: 0;
+	border-radius: var(--radius-md);
+	color: var(--dim);
+	font-size: 0.9em;
+	transition: color 120ms ease, background 120ms ease;
+}
+
+.icon-btn:hover {
+	color: var(--text);
+	background: var(--raised-hover);
+}
+
+.icon-btn.is-muted {
+	color: var(--faint);
+}
+
+.icon-btn:disabled {
+	opacity: 0.35;
+	cursor: default;
+	pointer-events: none;
+}
+
+.icon-btn.is-start:not(:disabled) {
+	color: var(--green);
+}
+
+.icon-btn.is-stop:not(:disabled) {
+	color: var(--red);
+}
+
+.gact {
+	background: none;
+	border: 1px solid transparent;
+	border-radius: var(--radius-md);
+	width: var(--control-h-xs);
+	height: var(--control-h-xs);
+	padding: 0;
+	line-height: 1;
+	color: var(--dim);
+	font-size: 1em;
+	transition: color 120ms ease, background 120ms ease;
+}
+
+.gact:hover {
+	color: var(--text);
+	background: var(--hover-fill);
+}
+
+.gact:disabled {
+	opacity: 0.35;
+	cursor: default;
+	pointer-events: none;
+}
+
+/* Primary workflow action: Commit and modal confirm. */
+.primary-btn {
+	flex: 0 0 auto;
+	height: 2.5em;
+	width: 10em;
+	padding: 0;
+	border: 0;
+	border-radius: var(--radius-md);
+	background: var(--accent);
+	color: var(--accent-ink);
+	font-weight: 600;
+	font-size: 0.95em;
+	text-align: center;
+	white-space: nowrap;
+	transition: background 120ms ease;
+}
+
+.primary-btn:hover {
+	background: var(--accent-hover);
+}
+
+.primary-btn:disabled {
+	opacity: 0.4;
+	cursor: default;
+	background: var(--accent);
+	pointer-events: none;
+}
+
+/* Outlined workflow button: Push. */
+.pill-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5em;
+	background: none;
+	border: 1px solid var(--line);
+	border-radius: var(--radius-md);
+	width: 6.8em;
+	padding: 0;
+	height: var(--control-h);
+	font-size: 0.92em;
+	color: var(--text);
+	white-space: nowrap;
+	transition: border-color 120ms ease, background 120ms ease;
+}
+
+.pill-btn:hover {
+	border-color: var(--line-strong);
+	background: var(--hover-fill);
+}
+
+.pill-btn:disabled {
+	opacity: 0.4;
+	cursor: default;
+	background: none;
+	pointer-events: none;
+}
+
+/* Dropdown trigger for the current branch. */
+.branch {
+	font-family: var(--mono);
+	font-size: 0.9em;
+	color: var(--dim);
+	background: none;
+	padding: 0.1em 0.6em;
+	border: 1px solid var(--line);
+	border-radius: var(--radius-xl);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	max-width: 11em;
+	transition: color 120ms ease, border-color 120ms ease;
+}
+
+.branch:hover,
+.branch.is-open {
+	color: var(--text);
+	border-color: var(--line-strong);
+}
+
+/* Boolean switch. */
+.switch {
+	position: relative;
+	flex: 0 0 auto;
+	width: 2.2em;
+	height: 1.25em;
+	padding: 0;
+	border-radius: 1.25em;
+	border: 1px solid var(--line);
+	background: var(--switch-off);
+	transition: background 120ms ease, border-color 120ms ease;
+}
+
+.switch .knob {
+	position: absolute;
+	top: 0.12em;
+	left: 0.12em;
+	width: 0.85em;
+	height: 0.85em;
+	border-radius: var(--radius-round);
+	background: var(--faint);
+	transition: transform 120ms ease, background 120ms ease;
+}
+
+.switch:hover {
+	border-color: var(--line-strong);
+}
+
+.switch.is-on {
+	background: var(--switch-on);
+	border-color: var(--line-focus);
+}
+
+.switch.is-on .knob {
+	transform: translateX(0.95em);
+	background: var(--text);
+}
+
+/* Modal actions: neutral cancel, accent primary, red danger. */
+.modal-btn {
+	height: var(--control-h);
+	padding: 0 1.1em;
+	border: 1px solid var(--line);
+	border-radius: var(--radius-md);
+	background: none;
+	color: var(--text);
+	font-size: 0.9em;
+	transition: border-color 120ms ease, background 120ms ease;
+}
+
+.modal-btn:hover {
+	border-color: var(--line-strong);
+	background: var(--hover-fill);
+}
+
+.modal-btn.is-primary {
+	background: var(--accent);
+	border-color: transparent;
+	color: var(--accent-ink);
+	font-weight: 600;
+}
+
+.modal-btn.is-primary:hover {
+	background: var(--accent-hover);
+}
+
+.modal-btn.is-danger {
+	background: var(--red);
+	border-color: transparent;
+	color: var(--danger-ink);
+	font-weight: 600;
+}
+
+.modal-btn.is-danger:hover {
+	background: var(--danger-hover);
+}
+
+.modal-btn:disabled {
+	opacity: 0.4;
+	cursor: default;
+	pointer-events: none;
+}
+
+/* Horizontal filter chips. */
+.chip {
+	background: none;
+	border: 1px solid transparent;
+	border-radius: var(--radius-sm);
+	padding: 0.2em 0.7em;
+	font-size: 0.88em;
+	color: var(--faint);
+	transition: color 120ms ease, background 120ms ease;
+}
+
+.chip:hover {
+	color: var(--text);
+	background: var(--hover-fill);
+}
+
+.chip.is-on {
+	color: var(--text);
+	background: var(--raised);
+	box-shadow: var(--marker-bottom);
+}
+
+/* Segmented choice control (settings). */
+.segmented {
+	display: grid;
+	grid-auto-flow: column;
+	grid-auto-columns: minmax(0, 1fr);
+	gap: 1px;
+	width: 100%;
+	background: var(--line);
+	border: 1px solid var(--line);
+	border-radius: var(--radius-pop);
+	overflow: hidden;
+}
+
+.segmented button {
+	background: color-mix(in srgb, var(--text) 3%, var(--panel));
+	border: 0;
+	padding: 0.5em 0.3em;
+	color: var(--dim);
+	font-size: 0.9em;
+	transition: background 120ms ease, color 120ms ease;
+}
+
+.segmented button:hover {
+	color: var(--text);
+	background: var(--hover-fill);
+}
+
+.segmented button.is-active {
+	color: var(--text);
+	font-weight: 600;
+	background: var(--raised);
+	box-shadow: var(--marker-bottom);
+}
+
+/* Inputs and boxed fields. */
+.field input,
+.server-custom,
+.command-btn {
+	height: var(--control-h);
+	background: var(--field-bg);
+	border: 1px solid var(--line);
+	border-radius: var(--radius-md);
+	padding: 0 var(--control-px);
+	color: var(--text);
+	font-family: var(--mono);
+	font-size: 0.95em;
+	outline: none;
+	transition: border-color 120ms ease;
+}
+
+.field input:focus,
+.server-custom:focus {
+	border-color: var(--line-focus);
+}
+
+/* Small controls (notes toolbar). */
+.tool-btn,
+.tool-size {
+	height: var(--control-h-sm);
+	padding: 0 0.55em;
+	background: none;
+	border: 1px solid var(--line);
+	border-radius: var(--radius-md);
+	color: var(--dim);
+	font-size: 0.78em;
+	font-family: inherit;
+	outline: none;
+	transition: color 120ms ease, border-color 120ms ease, background 120ms ease;
+}
+
+.tool-size {
+	padding: 0 0.35em;
+}
+
+.tool-btn:hover,
+.tool-size:hover {
+	color: var(--text);
+	border-color: var(--line-strong);
+}
+
+.tool-btn.is-active {
+	color: var(--text);
+	background: var(--raised);
+	border-color: var(--line-focus);
+	box-shadow: var(--marker-bottom);
+}
+
+.tool-size option {
+	background: var(--panel);
+	color: var(--text);
 }
 
 .cockpit {
@@ -190,12 +643,12 @@ button {
 }
 
 ::-webkit-scrollbar-thumb {
-	background: rgba(255, 255, 255, 0.12);
-	border-radius: 3px;
+	background: var(--scroll-thumb);
+	border-radius: var(--radius-xs);
 }
 
 ::-webkit-scrollbar-thumb:hover {
-	background: rgba(255, 255, 255, 0.22);
+	background: var(--scroll-thumb-hover);
 }
 
 ::-webkit-scrollbar-track {
@@ -210,90 +663,6 @@ button {
 .out-body::-webkit-scrollbar {
 	width: 6px;
 	height: 6px;
-}
-
-.ghost-btn {
-	background: var(--raised);
-	border: 0;
-	padding: 0.3em 0.6em;
-	border-radius: 5px;
-	color: var(--dim);
-	font-size: 0.82em;
-	white-space: nowrap;
-}
-
-.ghost-btn:hover {
-	color: var(--text);
-	filter: brightness(1.3);
-}
-
-.ghost-btn:disabled {
-	opacity: 0.35;
-	cursor: default;
-	background: none;
-	color: var(--dim);
-	pointer-events: none;
-}
-
-.history-btn {
-	color: var(--accent);
-	background: rgba(122, 162, 247, 0.1);
-	border: 1px solid rgba(122, 162, 247, 0.35);
-}
-
-.ghost-btn.history-btn:hover {
-	color: var(--accent);
-	background: rgba(122, 162, 247, 0.2);
-}
-
-/* Same treatment as history, but a quieter slate and a bit more presence. */
-.settings-btn {
-	margin-left: 1.2em;
-	padding: 0.4em 0.9em;
-	font-size: 0.85em;
-	color: #aeb9c7;
-	background: rgba(154, 167, 184, 0.16);
-	border: 1px solid rgba(154, 167, 184, 0.48);
-}
-
-.ghost-btn.settings-btn:hover {
-	color: #d3dae3;
-	background: rgba(154, 167, 184, 0.26);
-}
-
-.icon-btn {
-	background: var(--raised);
-	border: 1px solid var(--line);
-	width: 2em;
-	height: 2em;
-	line-height: 1;
-	padding: 0;
-	border-radius: 5px;
-	color: var(--dim);
-	font-size: 0.9em;
-}
-
-.icon-btn:hover {
-	color: var(--text);
-	filter: brightness(1.3);
-}
-
-.icon-btn.is-muted {
-	color: var(--faint);
-}
-
-.icon-btn:disabled {
-	opacity: 0.35;
-	cursor: default;
-	pointer-events: none;
-}
-
-.icon-btn.is-start:not(:disabled) {
-	color: var(--green);
-}
-
-.icon-btn.is-stop:not(:disabled) {
-	color: var(--red);
 }
 
 /* ---------- servers ---------- */
@@ -341,13 +710,13 @@ button {
 .dot {
 	width: 0.6em;
 	height: 0.6em;
-	border-radius: 50%;
-	background: #2b323b;
+	border-radius: var(--radius-round);
+	background: var(--dot-off);
 }
 
 .dot-on {
 	background: var(--green);
-	box-shadow: 0 0 0 0.22em rgba(111, 191, 115, 0.12);
+	box-shadow: 0 0 0 0.22em var(--green-soft);
 }
 
 .dot-err {
@@ -368,26 +737,6 @@ button {
 }
 
 /* ---------- git ---------- */
-
-.branch {
-	font-family: var(--mono);
-	font-size: 0.9em;
-	color: var(--dim);
-	background: none;
-	padding: 0.1em 0.6em;
-	border: 1px solid var(--line);
-	border-radius: 10px;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	max-width: 11em;
-}
-
-.branch:hover,
-.branch.is-open {
-	color: var(--text);
-	border-color: #2f3946;
-}
 
 .zone-git {
 	position: relative;
@@ -434,8 +783,8 @@ button {
 	overflow-y: auto;
 	background: var(--panel-2);
 	border: 1px solid var(--line);
-	border-radius: 6px;
-	box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+	border-radius: var(--radius-pop);
+	box-shadow: var(--shadow-pop);
 	z-index: 30;
 	padding: 0.3em 0;
 }
@@ -457,7 +806,7 @@ button {
 }
 
 .branch-row:hover {
-	background: var(--raised);
+	background: var(--hover-fill);
 	color: var(--text);
 }
 
@@ -473,7 +822,7 @@ button {
 
 .branch-row.is-current {
 	color: var(--text);
-	box-shadow: inset 2px 0 0 var(--accent);
+	box-shadow: var(--marker-left);
 }
 
 .track {
@@ -483,40 +832,12 @@ button {
 	white-space: nowrap;
 }
 
-.pill-btn {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	gap: 0.5em;
-	background: none;
-	border: 1px solid var(--line);
-	border-radius: 5px;
-	width: 6.8em;
-	padding: 0;
-	height: 2.4em;
-	font-size: 0.92em;
-	color: var(--text);
-	white-space: nowrap;
-}
-
-.pill-btn:hover {
-	border-color: #2f3946;
-	background: var(--raised);
-}
-
-.pill-btn:disabled {
-	opacity: 0.4;
-	cursor: default;
-	background: none;
-	pointer-events: none;
-}
-
 .sync {
 	display: inline-flex;
 	align-items: center;
-	height: 2.4em;
+	height: var(--control-h);
 	border: 1px solid var(--line);
-	border-radius: 5px;
+	border-radius: var(--radius-md);
 	overflow: hidden;
 }
 
@@ -550,7 +871,7 @@ button {
 }
 
 .sync-pull:hover {
-	background: var(--raised);
+	background: var(--hover-fill);
 }
 
 .sync-pull:disabled {
@@ -629,7 +950,7 @@ button {
 .st-a { color: var(--green); }
 .st-d { color: var(--red); }
 .st-u { color: var(--faint); }
-.st-r { color: #b48ead; }
+.st-r { color: var(--purple); }
 
 .gpath {
 	display: flex;
@@ -649,23 +970,6 @@ button {
 .gname {
 	color: var(--text);
 	flex: 0 0 auto;
-}
-
-.gact {
-	background: none;
-	border: 1px solid transparent;
-	border-radius: 5px;
-	width: 1.8em;
-	height: 1.8em;
-	padding: 0;
-	line-height: 1;
-	color: var(--dim);
-	font-size: 1em;
-}
-
-.gact:hover {
-	color: var(--text);
-	background: var(--line);
 }
 
 .commit-bar {
@@ -703,73 +1007,10 @@ button {
 	margin-left: 0.6em;
 }
 
-.primary-btn {
-	flex: 0 0 auto;
-	height: 2.5em;
-	width: 10em;
-	padding: 0;
-	border: 0;
-	border-radius: 5px;
-	background: var(--accent);
-	color: #0a0c0f;
-	font-weight: 600;
-	font-size: 0.95em;
-	text-align: center;
-	white-space: nowrap;
-}
-
-.primary-btn:hover {
-	background: #8fb2f9;
-}
-
-.primary-btn:disabled {
-	opacity: 0.4;
-	cursor: default;
-	background: var(--accent);
-	pointer-events: none;
-}
-
 .auto-push-label {
 	font-size: 0.85em;
 	color: var(--text);
 	white-space: nowrap;
-}
-
-.switch {
-	position: relative;
-	flex: 0 0 auto;
-	width: 2.2em;
-	height: 1.25em;
-	padding: 0;
-	border-radius: 1.25em;
-	border: 1px solid var(--line);
-	background: #1b232c;
-	transition: background 120ms ease, border-color 120ms ease;
-}
-
-.switch .knob {
-	position: absolute;
-	top: 0.12em;
-	left: 0.12em;
-	width: 0.85em;
-	height: 0.85em;
-	border-radius: 50%;
-	background: var(--faint);
-	transition: transform 120ms ease, background 120ms ease;
-}
-
-.switch:hover {
-	border-color: #2f3946;
-}
-
-.switch.is-on {
-	background: #2c343e;
-	border-color: #3a4552;
-}
-
-.switch.is-on .knob {
-	transform: translateX(0.95em);
-	background: var(--text);
 }
 
 .context-menu {
@@ -778,9 +1019,9 @@ button {
 	min-width: 13em;
 	background: var(--panel);
 	border: 1px solid var(--line);
-	border-radius: 6px;
+	border-radius: var(--radius-pop);
 	padding: 0.25em 0;
-	box-shadow: 0 14px 30px rgba(0, 0, 0, 0.5);
+	box-shadow: var(--shadow-pop);
 }
 
 .context-menu button {
@@ -795,7 +1036,7 @@ button {
 }
 
 .context-menu button:hover:not(:disabled) {
-	background: var(--raised);
+	background: var(--hover-fill);
 	color: var(--text);
 }
 
@@ -811,7 +1052,7 @@ button {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	background: rgba(0, 0, 0, 0.35);
+	background: var(--scrim);
 }
 
 .overlay[hidden] {
@@ -827,9 +1068,9 @@ button {
 	max-height: 72vh;
 	background: var(--panel);
 	border: 1px solid var(--line);
-	border-radius: 8px;
+	border-radius: var(--radius-lg);
 	overflow: hidden;
-	box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+	box-shadow: var(--shadow-dialog);
 }
 
 .history-head {
@@ -871,9 +1112,9 @@ button {
 	max-height: 94vh;
 	background: var(--panel);
 	border: 1px solid var(--line);
-	border-radius: 10px;
+	border-radius: var(--radius-xl);
 	overflow: hidden;
-	box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+	box-shadow: var(--shadow-dialog);
 }
 
 .settings-head {
@@ -903,7 +1144,7 @@ button {
 	text-align: left;
 	background: none;
 	border: 0;
-	border-radius: 6px;
+	border-radius: var(--radius-pop);
 	padding: 0.55em 0.85em;
 	color: var(--dim);
 	font-size: 0.95em;
@@ -912,13 +1153,13 @@ button {
 
 .settings-tab:hover {
 	color: var(--text);
-	background: var(--raised);
+	background: var(--hover-fill);
 }
 
 .settings-tab.is-active {
 	color: var(--text);
 	background: var(--raised);
-	box-shadow: inset 2px 0 0 var(--accent);
+	box-shadow: var(--marker-left);
 }
 
 .settings-content {
@@ -972,7 +1213,7 @@ button {
 .setting-card {
 	padding: 1.05em 1.25em;
 	background: color-mix(in srgb, var(--text) 4%, var(--panel));
-	border-radius: 8px;
+	border-radius: var(--radius-lg);
 }
 
 .setting-row {
@@ -1018,39 +1259,6 @@ button {
 	width: auto;
 }
 
-.segmented {
-	display: grid;
-	grid-auto-flow: column;
-	grid-auto-columns: minmax(0, 1fr);
-	gap: 1px;
-	width: 100%;
-	background: var(--line);
-	border: 1px solid var(--line);
-	border-radius: 6px;
-	overflow: hidden;
-}
-
-.segmented button {
-	background: color-mix(in srgb, var(--text) 3%, var(--panel));
-	border: 0;
-	padding: 0.5em 0.3em;
-	color: var(--dim);
-	font-size: 0.9em;
-	transition: background 120ms ease, color 120ms ease;
-}
-
-.segmented button:hover {
-	color: var(--text);
-	background: var(--raised);
-}
-
-.segmented button.is-active {
-	color: var(--text);
-	font-weight: 600;
-	background: var(--raised);
-	box-shadow: inset 0 -2px 0 var(--accent);
-}
-
 .layout-grid {
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1064,13 +1272,13 @@ button {
 	padding: 0.35em;
 	background: transparent;
 	border: 1px solid var(--line);
-	border-radius: 7px;
+	border-radius: var(--radius-lg);
 	transition: background 140ms ease, border-color 140ms ease, transform 140ms ease, box-shadow 140ms ease;
 }
 
 .layout-card:hover {
-	background: var(--raised);
-	border-color: var(--faint);
+	background: var(--hover-fill);
+	border-color: var(--line-strong);
 	transform: translateY(-1px);
 }
 
@@ -1094,7 +1302,7 @@ button {
 	justify-content: center;
 	width: 1.35em;
 	height: 1.35em;
-	border-radius: 50%;
+	border-radius: var(--radius-round);
 	background: var(--accent);
 	box-shadow: 0 0 0 2px var(--raised);
 }
@@ -1196,7 +1404,7 @@ button {
 }
 
 .commit-row:hover {
-	background: var(--raised);
+	background: var(--hover-fill);
 }
 
 .commit-hash {
@@ -1237,9 +1445,9 @@ button {
 	max-width: calc(100vw - 4em);
 	background: var(--panel);
 	border: 1px solid var(--line);
-	border-radius: 8px;
+	border-radius: var(--radius-lg);
 	padding: 1.2em 1.3em 1.1em;
-	box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+	box-shadow: var(--shadow-dialog);
 }
 
 .modal-text {
@@ -1271,19 +1479,11 @@ button {
 	justify-content: space-between;
 	gap: 0.5em;
 	width: 100%;
-	height: 2.4em;
-	background: var(--bg);
-	border: 1px solid var(--line);
-	border-radius: 5px;
-	padding: 0 0.7em;
-	color: var(--text);
-	font-family: var(--mono);
-	font-size: 0.95em;
 	text-align: left;
 }
 
 .command-btn:hover {
-	border-color: #2f3946;
+	border-color: var(--line-strong);
 }
 
 .command-value {
@@ -1312,8 +1512,8 @@ button {
 	overflow-y: auto;
 	background: var(--panel);
 	border: 1px solid var(--line);
-	border-radius: 6px;
-	box-shadow: 0 14px 30px rgba(0, 0, 0, 0.5);
+	border-radius: var(--radius-pop);
+	box-shadow: var(--shadow-pop);
 	padding: 0.3em 0;
 }
 
@@ -1341,12 +1541,12 @@ button {
 }
 
 .command-row:hover {
-	background: var(--raised);
+	background: var(--hover-fill);
 }
 
 .command-row.is-active {
 	color: var(--text);
-	box-shadow: inset 2px 0 0 var(--accent);
+	box-shadow: var(--marker-left);
 }
 
 .command-divider {
@@ -1363,16 +1563,7 @@ button {
 
 .server-custom {
 	width: 100%;
-	height: 2.4em;
 	margin-top: 0.4em;
-	background: var(--bg);
-	border: 1px solid var(--line);
-	border-radius: 5px;
-	padding: 0 0.7em;
-	color: var(--text);
-	font-family: var(--mono);
-	font-size: 0.95em;
-	outline: none;
 }
 
 .field > span {
@@ -1386,19 +1577,6 @@ button {
 
 .field input {
 	width: 100%;
-	height: 2.4em;
-	background: var(--bg);
-	border: 1px solid var(--line);
-	border-radius: 5px;
-	padding: 0 0.7em;
-	color: var(--text);
-	font-family: var(--mono);
-	font-size: 0.95em;
-	outline: none;
-}
-
-.field input:focus {
-	border-color: #3a4552;
 }
 
 .field-error {
@@ -1406,17 +1584,6 @@ button {
 	color: var(--red);
 	margin-top: 0.25em;
 	min-height: 1em;
-}
-
-.modal-btn.is-primary {
-	background: var(--accent);
-	border-color: transparent;
-	color: #0a0c0f;
-	font-weight: 600;
-}
-
-.modal-btn.is-primary:hover {
-	background: #5f8ae8;
 }
 
 #modal {
@@ -1427,38 +1594,6 @@ button {
 	display: flex;
 	justify-content: flex-end;
 	gap: 0.6em;
-}
-
-.modal-btn {
-	height: 2.4em;
-	padding: 0 1.1em;
-	border: 1px solid var(--line);
-	border-radius: 5px;
-	background: none;
-	color: var(--text);
-	font-size: 0.9em;
-}
-
-.modal-btn:hover {
-	border-color: #2f3946;
-	background: var(--raised);
-}
-
-.modal-btn.is-danger {
-	background: var(--red);
-	border-color: transparent;
-	color: #14090a;
-	font-weight: 600;
-}
-
-.modal-btn.is-danger:hover {
-	background: #ef7f88;
-}
-
-.modal-btn:disabled {
-	opacity: 0.4;
-	cursor: default;
-	pointer-events: none;
 }
 
 #phrase-modal {
@@ -1498,13 +1633,13 @@ button {
 
 .note-item:hover {
 	color: var(--text);
-	background: var(--raised);
+	background: var(--hover-fill);
 }
 
 .note-item.is-active {
 	color: var(--text);
 	background: var(--raised);
-	box-shadow: inset 2px 0 0 var(--accent);
+	box-shadow: var(--marker-left);
 }
 
 .note-editor {
@@ -1525,8 +1660,8 @@ button {
 	background: linear-gradient(
 		to bottom,
 		transparent,
-		rgba(255, 255, 255, 0.09) 18%,
-		rgba(255, 255, 255, 0.09) 82%,
+		var(--stripe) 18%,
+		var(--stripe) 82%,
 		transparent
 	);
 }
@@ -1542,7 +1677,7 @@ button {
 	width: 100%;
 	background: var(--raised);
 	border: 1px solid var(--accent);
-	border-radius: 3px;
+	border-radius: var(--radius-xs);
 	padding: 0 0.3em;
 	color: var(--text);
 	font: inherit;
@@ -1638,54 +1773,11 @@ button {
 	background: var(--line);
 }
 
-.tool-btn {
-	height: 1.9em;
-	padding: 0 0.55em;
-	background: none;
-	border: 1px solid var(--line);
-	border-radius: 5px;
-	color: var(--dim);
-	font-size: 0.78em;
-}
-
-.tool-btn:hover {
-	color: var(--text);
-	border-color: #2f3946;
-}
-
-.tool-btn.is-active {
-	color: var(--text);
-	background: var(--raised);
-	border-color: #3a4552;
-}
-
-.tool-size {
-	height: 1.9em;
-	padding: 0 0.35em;
-	background: none;
-	border: 1px solid var(--line);
-	border-radius: 5px;
-	color: var(--dim);
-	font-size: 0.78em;
-	font-family: inherit;
-	outline: none;
-}
-
-.tool-size:hover {
-	color: var(--text);
-	border-color: #2f3946;
-}
-
-.tool-size option {
-	background: var(--panel);
-	color: var(--text);
-}
-
 .color-dot {
 	width: 1.05em;
 	height: 1.05em;
 	padding: 0;
-	border-radius: 50%;
+	border-radius: var(--radius-round);
 	border: 1px solid var(--line);
 	background: var(--dot);
 }
@@ -1721,25 +1813,6 @@ button {
 	align-self: stretch;
 	margin: 0.3em 0.4em;
 	background: var(--line);
-}
-
-.chip {
-	background: none;
-	border: 1px solid transparent;
-	border-radius: 4px;
-	padding: 0.2em 0.7em;
-	font-size: 0.88em;
-	color: var(--faint);
-}
-
-.chip:hover {
-	color: var(--text);
-}
-
-.chip.is-on {
-	color: var(--text);
-	background: var(--raised);
-	border-color: var(--line);
 }
 
 .out-body {
@@ -1796,7 +1869,7 @@ button {
 	height: 1.45em;
 	font-size: var(--tag-font, 0.85em);
 	font-weight: 600;
-	border-radius: 4px;
+	border-radius: var(--radius-sm);
 	padding: 0 0.3em;
 	box-sizing: border-box;
 	overflow: hidden;
@@ -1811,9 +1884,9 @@ button {
 	margin-bottom: 0.15em;
 }
 
-.tag-git { color: var(--green); background: rgba(111, 191, 115, 0.1); }
-.tag-cmd { color: var(--accent); background: rgba(122, 162, 247, 0.1); }
-.tag-srv { color: var(--amber); background: rgba(217, 164, 91, 0.1); }
+.tag-git { color: var(--green); background: var(--green-tint); }
+.tag-cmd { color: var(--accent); background: var(--accent-soft); }
+.tag-srv { color: var(--amber); background: var(--amber-tint); }
 
 .tone-error { color: var(--red); }
 .tone-ok { color: var(--green); }
@@ -1946,7 +2019,7 @@ button {
 .cmd-input input {
 	flex: 1 1 auto;
 	min-width: 0;
-	height: 2.4em;
+	height: var(--control-h);
 	background: transparent;
 	border: 0;
 	outline: none;
