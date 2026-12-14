@@ -36,7 +36,11 @@
 	--purple: #b48ead;
 	--dot-off: #2b323b;
 	--switch-off: #1b232c;
-	--switch-on: #2c343e;
+	--switch-on: #2c71d7;
+	--switch-on-hover: #22549e;
+	--switch-line-on: #3f6196;
+	--switch-knob-off: var(--dim);
+	--switch-knob-on: #dfe7f3;
 	--scroll-thumb: rgba(255, 255, 255, 0.12);
 	--scroll-thumb-hover: rgba(255, 255, 255, 0.22);
 	--stripe: rgba(255, 255, 255, 0.09);
@@ -309,7 +313,7 @@ select:focus-visible {
 	border-color: var(--line-strong);
 }
 
-/* Boolean switch. */
+/* Boolean switch: grey when off, accent blue when on. */
 .switch {
 	position: relative;
 	flex: 0 0 auto;
@@ -319,7 +323,7 @@ select:focus-visible {
 	border-radius: 1.25em;
 	border: 1px solid var(--line);
 	background: var(--switch-off);
-	transition: background 120ms ease, border-color 120ms ease;
+	transition: background 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
 }
 
 .switch .knob {
@@ -329,8 +333,8 @@ select:focus-visible {
 	width: 0.85em;
 	height: 0.85em;
 	border-radius: var(--radius-round);
-	background: var(--faint);
-	transition: transform 120ms ease, background 120ms ease;
+	background: var(--switch-knob-off);
+	transition: transform 140ms ease, background 140ms ease;
 }
 
 .switch:hover {
@@ -339,12 +343,17 @@ select:focus-visible {
 
 .switch.is-on {
 	background: var(--switch-on);
-	border-color: var(--line-focus);
+	border-color: var(--switch-line-on);
+}
+
+.switch.is-on:hover {
+	background: var(--switch-on-hover);
+	border-color: var(--switch-on-hover);
 }
 
 .switch.is-on .knob {
 	transform: translateX(0.95em);
-	background: var(--text);
+	background: var(--switch-knob-on);
 }
 
 /* Modal actions: neutral cancel, accent primary, red danger. */
