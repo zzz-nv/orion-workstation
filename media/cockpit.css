@@ -713,10 +713,15 @@ select:focus-visible {
 	background: transparent;
 }
 
-/* Every scrollbar is hidden except the console's. */
+/* Every scrollbar is hidden except the console's and the diff expansion's. */
 .out-body::-webkit-scrollbar {
 	width: 6px;
 	height: 6px;
+}
+
+.gfile-diff::-webkit-scrollbar {
+	width: 4px;
+	height: 4px;
 }
 
 /* ---------- servers ---------- */
