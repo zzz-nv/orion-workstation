@@ -819,15 +819,17 @@ select:focus-visible {
 	position: absolute;
 	top: 2.9em;
 	left: 1.2em;
-	width: 18em;
-	max-height: 16em;
+	width: max-content;
+	min-width: 8em;
+	max-width: 18em;
+	max-height: 11em;
 	overflow-y: auto;
 	background: var(--panel-2);
 	border: 1px solid var(--line);
 	border-radius: var(--radius-pop);
 	box-shadow: var(--shadow-pop);
 	z-index: 30;
-	padding: 0.3em 0;
+	padding: 0.25em 0;
 }
 
 .branch-row {
@@ -836,7 +838,7 @@ select:focus-visible {
 	text-align: left;
 	background: none;
 	border: 0;
-	padding: 0.5em 1.2em;
+	padding: 0.45em 1.15em;
 	font-family: var(--mono);
 	font-size: 0.9em;
 	color: var(--dim);

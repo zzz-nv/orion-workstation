@@ -350,6 +350,20 @@ function renderBranchLoading() {
 	branchList.replaceChildren(row);
 }
 
+function positionBranchPop() {
+	const zone = branchButton.closest('.zone-git');
+	if (!zone) {
+		return;
+	}
+	const buttonRect = branchButton.getBoundingClientRect();
+	const zoneRect = zone.getBoundingClientRect();
+	const popRect = branchPop.getBoundingClientRect();
+	const alignedLeft = buttonRect.left - zoneRect.left;
+	const maxLeft = Math.max(0, zoneRect.width - popRect.width - 8);
+	branchPop.style.left = `${Math.round(Math.max(0, Math.min(alignedLeft, maxLeft)))}px`;
+	branchPop.style.top = `${Math.round(buttonRect.bottom - zoneRect.top + 6)}px`;
+}
+
 function setBranchesOpen(open) {
 	branchesOpen = open;
 	branchPop.hidden = !open;
@@ -360,9 +374,16 @@ function setBranchesOpen(open) {
 		} else {
 			renderBranchLoading();
 		}
+		positionBranchPop();
 		send({ type: 'branches' });
 	}
 }
+
+window.addEventListener('resize', () => {
+	if (branchesOpen) {
+		positionBranchPop();
+	}
+});
 
 branchButton.addEventListener('click', (event) => {
 	event.stopPropagation();
