@@ -34,6 +34,13 @@ export interface GitFile {
 	dir: string;
 	name: string;
 	letter: string;
+	added?: number;
+	deleted?: number;
+}
+
+export interface DiffStat {
+	added: number;
+	deleted: number;
 }
 
 export interface GitState {
@@ -152,6 +159,70 @@ export async function unstageFile(root: string, relativePath: string): Promise<v
 		// Unborn branch: there is no HEAD to reset against.
 		await runGit(root, ['rm', '--cached', '--ignore-unmatch', '--', relativePath]);
 	}
+}
+
+async function readNumstat(root: string, staged: boolean): Promise<Map<string, DiffStat>> {
+	const args = staged
+		? ['diff', '--cached', '--numstat', '--no-renames', '--']
+		: ['diff', '--numstat', '--no-renames', '--'];
+	const map = new Map<string, DiffStat>();
+	let text = '';
+	try {
+		text = await gitOut(root, args);
+	} catch {
+		return map;
+	}
+
+	for (const line of text.split(/\r?\n/)) {
+		if (!line) {
+			continue;
+		}
+		const parts = line.split('\t');
+		if (parts.length < 3) {
+			continue;
+		}
+		const added = Number(parts[0]);
+		const deleted = Number(parts[1]);
+		if (!Number.isFinite(added) || !Number.isFinite(deleted)) {
+			continue;
+		}
+		map.set(parts.slice(2).join('\t'), { added, deleted });
+	}
+	return map;
+}
+
+async function countNewFile(root: string, relativePath: string): Promise<DiffStat | undefined> {
+	try {
+		const buffer = await fs.promises.readFile(path.join(root, relativePath));
+		if (buffer.includes(0)) {
+			return undefined;
+		}
+		const lines = buffer.toString('utf8').split(/\r?\n/);
+		if (lines.length > 1 && lines[lines.length - 1] === '') {
+			lines.pop();
+		}
+		return { added: lines.length, deleted: 0 };
+	} catch {
+		return undefined;
+	}
+}
+
+/** Adds added/deleted line counts to each file in the git state. */
+export async function attachDiffStats(root: string, state: GitState): Promise<GitState> {
+	const [unstagedStats, stagedStats] = await Promise.all([readNumstat(root, false), readNumstat(root, true)]);
+
+	const unstaged = await Promise.all(
+		state.unstaged.map(async (file) => {
+			const stat = file.letter === '?' ? await countNewFile(root, file.path) : unstagedStats.get(file.path);
+			return stat ? { ...file, added: stat.added, deleted: stat.deleted } : file;
+		})
+	);
+	const staged = state.staged.map((file) => {
+		const stat = stagedStats.get(file.path);
+		return stat ? { ...file, added: stat.added, deleted: stat.deleted } : file;
+	});
+
+	return { ...state, unstaged, staged };
 }
 
 export interface FileDiff {

@@ -263,6 +263,21 @@ function buildRow(file, action, kind) {
 	name.textContent = file.name;
 	pathEl.append(name);
 
+	const stats = document.createElement('span');
+	stats.className = 'gstats';
+	if (typeof file.added === 'number' && file.added > 0) {
+		const add = document.createElement('span');
+		add.className = 'is-add';
+		add.textContent = `+${file.added}`;
+		stats.append(add);
+	}
+	if (typeof file.deleted === 'number' && file.deleted > 0) {
+		const del = document.createElement('span');
+		del.className = 'is-del';
+		del.textContent = `-${file.deleted}`;
+		stats.append(del);
+	}
+
 	const button = document.createElement('button');
 	button.className = 'gact';
 	button.type = 'button';
@@ -281,7 +296,7 @@ function buildRow(file, action, kind) {
 		toggleFileDiff(row, file, kind === 'unstage');
 	});
 
-	row.append(status, pathEl, button);
+	row.append(status, pathEl, stats, button);
 	return row;
 }
 

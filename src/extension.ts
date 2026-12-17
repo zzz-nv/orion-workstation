@@ -2,7 +2,7 @@ import { spawn } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { amendMessage, buildGitState, checkoutBranch, commitChanges, commitCount, commitFileList, emptyGitState, fetchRemote, forcePushChanges, getGitApi, GitRepository, listBranches, pullFastForward, pushChanges, readFileDiff, readLog, recentCommits, resetTo, revertCommit, shortHead, stageAll, stageFile, unstageAll, unstageFile } from './git';
+import { amendMessage, attachDiffStats, buildGitState, checkoutBranch, commitChanges, commitCount, commitFileList, emptyGitState, fetchRemote, forcePushChanges, getGitApi, GitRepository, listBranches, pullFastForward, pushChanges, readFileDiff, readLog, recentCommits, resetTo, revertCommit, shortHead, stageAll, stageFile, unstageAll, unstageFile } from './git';
 import { OrionServer, startServer } from './server';
 import { reapOrphans, writeProcesses } from './reap';
 import { loadServers, saveServers, ServerConfig } from './servers';
@@ -62,17 +62,42 @@ function queueGit(task: () => Promise<void>) {
 	});
 }
 
-function pushGit() {
+let gitPushSeq = 0;
+
+function sendGitState(state: ReturnType<typeof buildGitState>) {
 	if (!server) {
 		return;
 	}
-	const state = repo ? buildGitState(repo) : emptyGitState();
 	const encoded = JSON.stringify(state);
 	if (encoded === lastSent) {
 		return;
 	}
 	lastSent = encoded;
 	server.send({ type: 'git', state });
+}
+
+function pushGit() {
+	if (!server) {
+		return;
+	}
+	const state = repo ? buildGitState(repo) : emptyGitState();
+	if (!repo) {
+		sendGitState(state);
+		return;
+	}
+
+	const seq = ++gitPushSeq;
+	attachDiffStats(repo.rootUri.fsPath, state)
+		.then((full) => {
+			if (seq === gitPushSeq) {
+				sendGitState(full);
+			}
+		})
+		.catch(() => {
+			if (seq === gitPushSeq) {
+				sendGitState(state);
+			}
+		});
 }
 
 /** Re-reads the repo, then pushes. Needed after our own writes: the built-in
