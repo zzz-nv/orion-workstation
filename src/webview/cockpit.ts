@@ -57,7 +57,7 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 			<div class="branch-list" id="branch-list"></div>
 		</div>
 
-		<div class="git-lists">
+		<div class="git-lists" id="git-lists">
 			<div class="glist">
 				<div class="glist-head">
 					<span>Unstaged</span>
@@ -90,6 +90,7 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 			<button class="primary-btn" id="commit-btn" type="button">Commit</button>
 			<button class="pill-btn" id="push-btn" type="button">Push <span class="badge" id="push-count"></span></button>
 		</div>
+
 	</section>
 
 	<section class="zone zone-notes">

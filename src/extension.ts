@@ -2,7 +2,7 @@ import { spawn } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { amendMessage, buildGitState, checkoutBranch, commitChanges, commitCount, commitFileList, emptyGitState, fetchRemote, forcePushChanges, getGitApi, GitRepository, listBranches, pullFastForward, pushChanges, readLog, recentCommits, resetTo, revertCommit, shortHead, stageAll, stageFile, unstageAll, unstageFile } from './git';
+import { amendMessage, buildGitState, checkoutBranch, commitChanges, commitCount, commitFileList, emptyGitState, fetchRemote, forcePushChanges, getGitApi, GitRepository, listBranches, pullFastForward, pushChanges, readFileDiff, readLog, recentCommits, resetTo, revertCommit, shortHead, stageAll, stageFile, unstageAll, unstageFile } from './git';
 import { OrionServer, startServer } from './server';
 import { reapOrphans, writeProcesses } from './reap';
 import { loadServers, saveServers, ServerConfig } from './servers';
@@ -464,7 +464,7 @@ function handleMessage(message: unknown) {
 	if (!message || typeof message !== 'object') {
 		return;
 	}
-	const payload = message as { type?: string; path?: unknown; message?: unknown; push?: unknown; branch?: unknown; remote?: unknown; key?: unknown; value?: unknown; name?: unknown; text?: unknown; from?: unknown; command?: unknown; id?: unknown; sha?: unknown; mode?: unknown; cols?: unknown; rows?: unknown };
+	const payload = message as { type?: string; path?: unknown; message?: unknown; push?: unknown; branch?: unknown; remote?: unknown; key?: unknown; value?: unknown; name?: unknown; text?: unknown; from?: unknown; command?: unknown; id?: unknown; sha?: unknown; mode?: unknown; staged?: unknown; untracked?: unknown; cols?: unknown; rows?: unknown };
 
 	if (payload.type === 'ready') {
 		// A new window must always receive a full snapshot, even if the state
@@ -766,6 +766,33 @@ function handleMessage(message: unknown) {
 				sendLog('git', describeError(error, 'git action failed'), 'error');
 			}
 			await refreshGit();
+		});
+		return;
+	}
+
+	if (payload.type === 'git-diff' && typeof payload.path === 'string') {
+		const relativePath = payload.path;
+		const staged = payload.staged === true;
+		const untracked = payload.untracked === true;
+
+		if (!repo) {
+			server?.send({ type: 'git-diff', path: relativePath, staged, error: 'No repository' });
+			return;
+		}
+
+		const root = repo.rootUri.fsPath;
+		queueGit(async () => {
+			try {
+				const diff = await readFileDiff(root, relativePath, staged, untracked);
+				server?.send({ type: 'git-diff', path: relativePath, staged, text: diff.text, binary: diff.binary });
+			} catch (error) {
+				server?.send({
+					type: 'git-diff',
+					path: relativePath,
+					staged,
+					error: describeError(error, 'could not read diff'),
+				});
+			}
 		});
 		return;
 	}

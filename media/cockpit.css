@@ -59,6 +59,7 @@
 	--scrim: rgba(0, 0, 0, 0.35);
 	--shadow-pop: 0 14px 30px rgba(0, 0, 0, 0.5);
 	--shadow-dialog: 0 24px 60px rgba(0, 0, 0, 0.55);
+	--shadow-inline: 0 8px 18px rgba(0, 0, 0, 0.25);
 	--mono: ui-monospace, "Cascadia Code", Consolas, monospace;
 
 	/* ---- shape kit: radii, heights, markers ---- */
@@ -942,12 +943,108 @@ select:focus-visible {
 }
 
 .git-lists {
+	position: relative;
 	flex: 1 1 auto;
 	min-height: 0;
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 	gap: 1.6em;
 	padding-top: 0.65em;
+}
+
+/* ---------- git diff expansion ---------- */
+
+.gfile.is-expanded {
+	background: var(--hover-fill);
+}
+
+.gfile-diff {
+	position: absolute;
+	left: 0;
+	right: 0;
+	z-index: 20;
+	overflow-y: auto;
+	overflow-x: hidden;
+	padding: 0.6em 0;
+	background: color-mix(in srgb, var(--panel) 94%, #000);
+	border-top: 1px solid var(--line);
+	border-bottom: 1px solid var(--line);
+	box-shadow: var(--shadow-inline);
+	font-family: var(--mono);
+	font-size: 0.82em;
+	font-weight: 400;
+	line-height: 1.5;
+	animation: diff-expand 140ms ease;
+}
+
+@keyframes diff-expand {
+	from {
+		opacity: 0;
+		transform: translateY(-3px);
+	}
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+.diff-meta {
+	display: flex;
+	justify-content: flex-end;
+	gap: 0.5em;
+	padding: 0 1.2em 0.85em;
+	font-size: 0.9em;
+}
+
+.diff-meta .is-add {
+	color: var(--green);
+}
+
+.diff-meta .is-del {
+	color: var(--red);
+}
+
+.diff-empty {
+	color: var(--dim);
+	padding: 0.8em 1.2em;
+}
+
+.diff-gap {
+	height: 0.65em;
+}
+
+.diff-meta + .diff-line,
+.gfile-diff > .diff-line:first-child {
+	padding-top: 0.9em;
+}
+
+.diff-line {
+	display: grid;
+	grid-template-columns: 2.6em 2.6em minmax(0, 1fr);
+	padding: 0.45em 0.9em 0.45em 0.75em;
+	color: var(--text);
+	font-weight: 400;
+}
+
+.diff-no {
+	color: var(--faint);
+	text-align: right;
+	padding-right: 0.7em;
+	user-select: none;
+}
+
+.diff-text {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	padding-right: 0.35em;
+}
+
+.diff-line.is-add {
+	background: color-mix(in srgb, var(--green) 11%, transparent);
+}
+
+.diff-line.is-del {
+	background: color-mix(in srgb, var(--red) 11%, transparent);
 }
 
 .glist {

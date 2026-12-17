@@ -1,4 +1,6 @@
 import { execFile } from 'child_process';
+import * as fs from 'fs';
+import * as path from 'path';
 import { promisify } from 'util';
 import * as vscode from 'vscode';
 
@@ -11,7 +13,7 @@ function execGit(cwd: string, args: string[]): Promise<{ stdout: Buffer; stderr:
 		execFile(
 			'git',
 			args,
-			{ cwd, windowsHide: true, env: gitEnv, encoding: 'buffer' },
+			{ cwd, windowsHide: true, env: gitEnv, encoding: 'buffer', maxBuffer: 16 * 1024 * 1024 },
 			(error, stdout, stderr) => {
 				if (error) {
 					(error as { stderr?: string }).stderr = Buffer.from(stderr ?? '').toString('utf8');
@@ -150,6 +152,38 @@ export async function unstageFile(root: string, relativePath: string): Promise<v
 		// Unborn branch: there is no HEAD to reset against.
 		await runGit(root, ['rm', '--cached', '--ignore-unmatch', '--', relativePath]);
 	}
+}
+
+export interface FileDiff {
+	text: string;
+	binary: boolean;
+}
+
+/** Returns a unified diff for one file: staged, unstaged, or an untracked file. */
+export async function readFileDiff(root: string, relativePath: string, staged: boolean, untracked: boolean): Promise<FileDiff> {
+	if (!staged && untracked) {
+		const buffer = await fs.promises.readFile(path.join(root, relativePath));
+		if (buffer.includes(0)) {
+			return { text: '', binary: true };
+		}
+		const content = buffer.toString('utf8');
+		const lines = content.split(/\r?\n/);
+		if (lines.length > 1 && lines[lines.length - 1] === '') {
+			lines.pop();
+		}
+		const body = lines.map((line) => '+' + line).join('\n');
+		return {
+			text: lines.length > 0 ? `@@ -0,0 +1,${lines.length} @@\n${body}` : '',
+			binary: false,
+		};
+	}
+
+	const args = staged
+		? ['diff', '--cached', '--no-color', '--unified=3', '--', relativePath]
+		: ['diff', '--no-color', '--unified=3', '--', relativePath];
+	const text = await gitOut(root, args);
+	const binary = /^Binary files .* differ$/m.test(text) || /^GIT binary patch$/m.test(text);
+	return { text, binary };
 }
 
 export interface BranchInfo {

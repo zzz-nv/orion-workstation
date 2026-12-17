@@ -80,6 +80,8 @@ function handleMessage(message) {
 		updatePushButton();
 	} else if (message.type === 'branches') {
 		renderBranches(message.list);
+	} else if (message.type === 'git-diff') {
+		handleGitDiff(message);
 	} else if (message.type === 'settings') {
 		settingsState = message.state || {};
 		if (Array.isArray(message.schema)) {
@@ -215,6 +217,9 @@ function renderGit(state) {
 	el.stagedCount.textContent = String(state.staged.length);
 	el.pushCount.textContent = state.ahead > 0 ? '\u2191' + state.ahead : '';
 
+	if (activeDiff) {
+		collapseFileDiff();
+	}
 	renderList(el.unstaged, state.unstaged, '+', 'stage');
 	renderList(el.staged, state.staged, '\u2212', 'unstage');
 
@@ -267,10 +272,13 @@ function buildRow(file, action, kind) {
 		send({ type: kind, path: file.path });
 	});
 
+	row.setAttribute('aria-expanded', 'false');
 	row.addEventListener('click', (event) => {
 		if (event.shiftKey) {
 			send({ type: kind, path: file.path });
+			return;
 		}
+		toggleFileDiff(row, file, kind === 'unstage');
 	});
 
 	row.append(status, pathEl, button);
@@ -368,6 +376,229 @@ function renderBranches(list) {
 		})
 	);
 }
+
+/* ---------- git diff ---------- */
+
+const gitLists = document.getElementById('git-lists');
+let activeDiff = null;
+const MAX_DIFF_LINES = 4000;
+
+function diffMessage(text) {
+	const message = document.createElement('div');
+	message.className = 'diff-empty';
+	message.textContent = text;
+	return message;
+}
+
+function collapseFileDiff() {
+	if (!activeDiff) {
+		return;
+	}
+	activeDiff.row.classList.remove('is-expanded');
+	activeDiff.row.setAttribute('aria-expanded', 'false');
+	activeDiff.container.remove();
+	activeDiff = null;
+}
+
+function positionFileDiff() {
+	if (!activeDiff) {
+		return;
+	}
+	const rowRect = activeDiff.row.getBoundingClientRect();
+	const listRect = gitLists.getBoundingClientRect();
+	if (rowRect.bottom <= listRect.top || rowRect.top >= listRect.bottom) {
+		collapseFileDiff();
+		return;
+	}
+	const top = Math.max(0, rowRect.bottom - listRect.top + 1);
+	const maxHeight = Math.max(36, listRect.bottom - rowRect.bottom - 6);
+	activeDiff.container.style.top = `${Math.round(top)}px`;
+	activeDiff.container.style.maxHeight = `${Math.round(maxHeight)}px`;
+}
+
+function toggleFileDiff(row, file, staged) {
+	if (activeDiff && activeDiff.row === row) {
+		collapseFileDiff();
+		return;
+	}
+	collapseFileDiff();
+
+	const container = document.createElement('div');
+	container.className = 'gfile-diff';
+	container.replaceChildren(diffMessage('Loading\u2026'));
+
+	row.classList.add('is-expanded');
+	row.setAttribute('aria-expanded', 'true');
+	gitLists.append(container);
+	activeDiff = { path: file.path, staged, row, container };
+	positionFileDiff();
+	send({ type: 'git-diff', path: file.path, staged, untracked: file.letter === '?' });
+}
+
+function parseUnifiedDiff(text) {
+	const lines = String(text).split(/\r?\n/);
+	if (lines.length > 0 && lines[lines.length - 1] === '') {
+		lines.pop();
+	}
+
+	const chunks = [];
+	let inHunk = false;
+	let current = null;
+	let oldNo = 0;
+	let newNo = 0;
+
+	for (const line of lines) {
+		const hunk = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line);
+		if (hunk) {
+			oldNo = Number(hunk[1]);
+			newNo = Number(hunk[2]);
+			inHunk = true;
+			current = [];
+			chunks.push(current);
+			continue;
+		}
+		if (!inHunk || !current) {
+			continue;
+		}
+		if (line.startsWith('+')) {
+			current.push({ type: 'add', old: null, new: newNo++, text: line.slice(1) });
+		} else if (line.startsWith('-')) {
+			current.push({ type: 'del', old: oldNo++, new: null, text: line.slice(1) });
+		} else if (line.startsWith(' ')) {
+			oldNo++;
+			newNo++;
+		}
+	}
+
+	return chunks.filter((chunk) => chunk.length > 0);
+}
+
+function renderDiff(message) {
+	const container = activeDiff.container;
+	container.replaceChildren();
+
+	if (message.error) {
+		container.append(diffMessage(message.error));
+		return;
+	}
+	if (message.binary) {
+		container.append(diffMessage('Binary file \u2014 no text diff'));
+		return;
+	}
+
+	const chunks = parseUnifiedDiff(message.text || '');
+	if (chunks.length === 0) {
+		container.append(diffMessage('No changes to show'));
+		return;
+	}
+
+	let added = 0;
+	let removed = 0;
+	for (const chunk of chunks) {
+		for (const entry of chunk) {
+			if (entry.type === 'add') {
+				added++;
+			} else if (entry.type === 'del') {
+				removed++;
+			}
+		}
+	}
+
+	const fragment = document.createDocumentFragment();
+	if (added > 0 || removed > 0) {
+		const meta = document.createElement('div');
+		meta.className = 'diff-meta';
+		if (added > 0) {
+			const addStat = document.createElement('span');
+			addStat.className = 'is-add';
+			addStat.textContent = `+${added}`;
+			meta.append(addStat);
+		}
+		if (removed > 0) {
+			const delStat = document.createElement('span');
+			delStat.className = 'is-del';
+			delStat.textContent = `-${removed}`;
+			meta.append(delStat);
+		}
+		fragment.append(meta);
+	}
+
+	let rendered = 0;
+	let truncated = false;
+
+	for (const chunk of chunks) {
+		if (rendered > 0) {
+			const gap = document.createElement('div');
+			gap.className = 'diff-gap';
+			fragment.append(gap);
+		}
+		for (const entry of chunk) {
+			if (rendered >= MAX_DIFF_LINES) {
+				truncated = true;
+				break;
+			}
+			rendered++;
+
+			const row = document.createElement('div');
+			row.className = 'diff-line is-' + entry.type;
+
+			const oldNoEl = document.createElement('span');
+			oldNoEl.className = 'diff-no';
+			oldNoEl.textContent = entry.old === null ? '' : String(entry.old);
+
+			const newNoEl = document.createElement('span');
+			newNoEl.className = 'diff-no';
+			newNoEl.textContent = entry.new === null ? '' : String(entry.new);
+
+			const text = document.createElement('span');
+			text.className = 'diff-text';
+			text.textContent = entry.text || ' ';
+
+			row.append(oldNoEl, newNoEl, text);
+			fragment.append(row);
+		}
+		if (truncated) {
+			fragment.append(diffMessage(`\u2026 diff truncated (${added + removed - MAX_DIFF_LINES} more lines)`));
+			break;
+		}
+	}
+
+	container.append(fragment);
+	positionFileDiff();
+}
+
+function handleGitDiff(message) {
+	if (!activeDiff || message.path !== activeDiff.path || Boolean(message.staged) !== activeDiff.staged) {
+		return;
+	}
+	renderDiff(message);
+}
+
+gitLists.addEventListener(
+	'scroll',
+	(event) => {
+		if (activeDiff && event.target !== activeDiff.container) {
+			positionFileDiff();
+		}
+	},
+	true
+);
+
+window.addEventListener('resize', () => {
+	if (activeDiff) {
+		positionFileDiff();
+	}
+});
+
+document.addEventListener('click', (event) => {
+	if (!activeDiff) {
+		return;
+	}
+	if (activeDiff.container.contains(event.target) || activeDiff.row.contains(event.target)) {
+		return;
+	}
+	collapseFileDiff();
+});
 
 /* ---------- notes ---------- */
 
