@@ -204,7 +204,7 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 			<span class="zone-title">History</span>
 			<input class="history-search" id="history-search" type="text" placeholder="search hash or message" spellcheck="false" autocomplete="off" />
 			<span class="head-spacer"></span>
-			<button class="ghost-btn" id="history-close" type="button">Close</button>
+			<button class="close-btn" id="history-close" type="button" title="Close (Esc)" aria-label="Close"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5 L9.5 9.5 M9.5 2.5 L2.5 9.5"/></svg></button>
 		</header>
 		<div class="history-list" id="history-list"></div>
 	</div>
@@ -215,7 +215,7 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 		<header class="settings-head">
 			<span class="zone-title">Settings</span>
 			<span class="head-spacer"></span>
-			<button class="ghost-btn" id="settings-close" type="button">Close</button>
+			<button class="close-btn" id="settings-close" type="button" title="Close (Esc)" aria-label="Close"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5 L9.5 9.5 M9.5 2.5 L2.5 9.5"/></svg></button>
 		</header>
 		<div class="settings-body">
 			<nav class="settings-nav" id="settings-nav">

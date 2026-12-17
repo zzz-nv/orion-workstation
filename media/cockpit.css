@@ -211,6 +211,36 @@ select:focus-visible {
 	color: var(--red);
 }
 
+/* Overlay dismiss: bare icon, no box; hover turns it white. */
+.close-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 auto;
+	width: 2.15em;
+	height: 2.15em;
+	padding: 0;
+	background: none;
+	border: 0;
+	border-radius: 0;
+	color: var(--dim);
+	line-height: 1;
+	transition: color 120ms ease;
+}
+
+.close-btn:hover {
+	color: #fff;
+}
+
+.close-btn svg {
+	width: 0.85em;
+	height: 0.85em;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.6;
+	stroke-linecap: round;
+}
+
 .gact {
 	background: none;
 	border: 1px solid transparent;
