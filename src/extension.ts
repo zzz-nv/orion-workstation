@@ -9,7 +9,7 @@ import { loadServers, saveServers, ServerConfig } from './servers';
 import { createNote, deleteNote, ensureExcluded, listNotes, readNote, renameNote, writeNote } from './notes';
 import { DEFAULT_LAYOUT, DEFAULT_UI_SCALE, LAYOUTS, SETTINGS_SCHEMA, SettingDef, SettingsStore, UI_SCALES } from './settings';
 import { PtySession, startPty } from './pty';
-import { resolveThemeSurfaces } from './theme';
+import { resolveThemePalette } from './theme';
 
 let server: OrionServer | undefined;
 let pendingView = '';
@@ -231,7 +231,7 @@ function pushSettings() {
 }
 
 function pushTheme() {
-	server?.send({ type: 'theme', surfaces: readFollowTheme() ? resolveThemeSurfaces() : null });
+	server?.send({ type: 'theme', surfaces: readFollowTheme() ? resolveThemePalette() : null });
 }
 
 function folderPath(): string | undefined {

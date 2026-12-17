@@ -20,12 +20,12 @@ function send(message) {
 
 /* ---------- theme ---------- */
 
-const THEME_PROPS = ['--bg', '--panel', '--panel-2', '--line', '--line-soft', '--sunken', '--raised'];
+const THEME_PROPS = ['--bg', '--text'];
 
-function applyTheme(surfaces) {
+function applyTheme(palette) {
 	const root = document.documentElement;
 
-	if (!surfaces) {
+	if (!palette) {
 		for (const prop of THEME_PROPS) {
 			root.style.removeProperty(prop);
 		}
@@ -36,77 +36,20 @@ function applyTheme(surfaces) {
 		return;
 	}
 
-	root.style.setProperty('--bg', surfaces.bg);
-	root.style.setProperty('--panel', surfaces.panel);
-	root.style.setProperty('--panel-2', surfaces.panel2);
-	root.style.setProperty('--line', surfaces.line);
-	root.style.setProperty('--line-soft', withAlpha(surfaces.line, 0.55) || surfaces.line);
+	for (const [prop, value] of Object.entries(palette.vars || {})) {
+		if (typeof value === 'string') {
+			root.style.setProperty(prop, value);
+		}
+	}
 
-	// Hierarchy from the theme instead of borders: one step down for rails and
-	// the output band, one step up for hovers and the active row.
-	root.style.setProperty('--sunken', darken(surfaces.panel, 0.06) || surfaces.panel);
-	root.style.setProperty('--raised', lighten(surfaces.panel2, 0.06) || surfaces.panel2);
-
-	if (Array.isArray(surfaces.ansi) && surfaces.ansi.length === 16) {
-		ansiPalette = surfaces.ansi.slice();
+	if (Array.isArray(palette.ansi) && palette.ansi.length === 16) {
+		ansiPalette = palette.ansi.slice();
 	}
 
 	// Live panes are drawn from the palette; force the next tick to redraw them.
 	for (const pane of livePanes.values()) {
 		pane.signature = '';
 	}
-}
-
-function hexToRgb(hex) {
-	const match = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex || '');
-	if (!match) {
-		return null;
-	}
-
-	let value = match[1];
-	if (value.length === 3) {
-		value = value
-			.split('')
-			.map((char) => char + char)
-			.join('');
-	}
-
-	return {
-		r: parseInt(value.slice(0, 2), 16),
-		g: parseInt(value.slice(2, 4), 16),
-		b: parseInt(value.slice(4, 6), 16),
-	};
-}
-
-function toHex({ r, g, b }) {
-	return '#' + [r, g, b].map((part) => part.toString(16).padStart(2, '0')).join('');
-}
-
-function withAlpha(hex, alpha) {
-	const color = hexToRgb(hex);
-	return color ? `rgba(${color.r}, ${color.g}, ${color.b}, ${alpha})` : null;
-}
-
-function darken(hex, amount) {
-	const color = hexToRgb(hex);
-	return color
-		? toHex({
-				r: Math.round(color.r * (1 - amount)),
-				g: Math.round(color.g * (1 - amount)),
-				b: Math.round(color.b * (1 - amount)),
-			})
-		: null;
-}
-
-function lighten(hex, amount) {
-	const color = hexToRgb(hex);
-	return color
-		? toHex({
-				r: Math.round(color.r + (255 - color.r) * amount),
-				g: Math.round(color.g + (255 - color.g) * amount),
-				b: Math.round(color.b + (255 - color.b) * amount),
-			})
-		: null;
 }
 
 function handleMessage(message) {

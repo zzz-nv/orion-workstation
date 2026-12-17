@@ -2,11 +2,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 
-export interface ThemeSurfaces {
-	bg: string;
-	panel: string;
-	panel2: string;
-	line: string;
+export interface ThemePalette {
+	vars: Record<string, string>;
 	ansi: string[];
 }
 
@@ -40,11 +37,12 @@ interface ThemeContribution {
 }
 
 /**
- * Reads the active theme's surface colors so the cockpit matches the editor.
- * Only dark themes are followed: our text and accents are fixed, so light
- * surfaces would be unreadable.
+ * Reads only the base colours from the active dark theme: the primary
+ * background and the foreground text. Derived surfaces, accents and chrome
+ * stay declared in cockpit.css. Light themes fall back to the built-in
+ * One Dark Pro Night Flat base.
  */
-export function resolveThemeSurfaces(): ThemeSurfaces | null {
+export function resolveThemePalette(): ThemePalette | null {
 	if (vscode.window.activeColorTheme.kind !== vscode.ColorThemeKind.Dark) {
 		return null;
 	}
@@ -68,21 +66,34 @@ export function resolveThemeSurfaces(): ThemeSurfaces | null {
 				return null;
 			}
 
-			const bg = colors['editor.background'];
+			const customizations = vscode.workspace
+				.getConfiguration('workbench')
+				.get<Record<string, string>>('colorCustomizations', {});
+
+			const color = (key: string): string | undefined => {
+				const override = customizations[key];
+				if (typeof override === 'string' && override.trim()) {
+					return override.trim();
+				}
+				const value = colors[key];
+				return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+			};
+
+			const bg = color('editor.background');
 			if (!bg) {
 				return null;
 			}
 
-			const panel = colors['sideBar.background'] ?? bg;
-			const panel2 = colors['panel.background'] ?? panel;
-			const line = colors['panel.border'] ?? colors['editorGroup.border'] ?? panel2;
+			const text = color('editor.foreground') ?? color('foreground') ?? '#abb2bf';
+			const ansi = ANSI_KEYS.map((key, index) => color(key) ?? ANSI_FALLBACK[index]);
 
-			const customizations = vscode.workspace
-				.getConfiguration('workbench')
-				.get<Record<string, string>>('colorCustomizations', {});
-			const ansi = ANSI_KEYS.map((key, index) => customizations[key] ?? colors[key] ?? ANSI_FALLBACK[index]);
-
-			return { bg, panel, panel2, line, ansi };
+			return {
+				vars: {
+					'--bg': bg,
+					'--text': text,
+				},
+				ansi,
+			};
 		}
 	}
 

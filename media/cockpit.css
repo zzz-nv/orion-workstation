@@ -1,19 +1,29 @@
 :root {
-	/* ---- colour kit: every repeated colour is declared here ---- */
-	--bg: #0a0c0f;
-	--panel: #0f1216;
-	--panel-2: #11151a;
-	--line: #1d232b;
-	--line-soft: #171c22;
-	--line-strong: #3f4b5c;
-	--line-focus: #3a4552;
-	--sunken: #0b0e11;
-	--raised: #171c23;
+	/*
+	 * ---- colour kit ----
+	 * Built-in base: One Dark Pro Night Flat. When following the VS Code theme
+	 * only --bg and --text are replaced; every other colour derives from those
+	 * or is fixed Orion colour. All panels share the theme base; only the
+	 * console (--sunken) is darker and raised controls step up slightly.
+	 */
+	--bg: #16191d;
+	--panel: var(--bg);
+	--panel-2: var(--bg);
+	--text: #abb2bf;
+
+	/* Derived from the base and text. */
+	--line: color-mix(in srgb, var(--text) 12%, var(--panel));
+	--line-soft: color-mix(in srgb, var(--text) 5%, var(--panel));
+	--line-strong: color-mix(in srgb, var(--text) 28%, var(--panel));
+	--line-focus: color-mix(in srgb, var(--text) 22%, var(--panel));
+	--sunken: color-mix(in srgb, var(--panel) 90%, #000);
+	--raised: color-mix(in srgb, var(--text) 8%, var(--panel));
 	--raised-hover: color-mix(in srgb, var(--text) 10%, var(--raised));
 	--hover-fill: color-mix(in srgb, var(--text) 8%, var(--panel));
-	--text: #ccd3dd;
-	--dim: #838c99;
-	--faint: #565f69;
+	--dim: color-mix(in srgb, var(--text) 63%, var(--panel));
+	--faint: color-mix(in srgb, var(--text) 40%, var(--panel));
+
+	/* Fixed Orion accent and status palette. */
 	--accent: #7aa2f7;
 	--accent-hover: #8fb2f9;
 	--accent-ink: #0a0c0f;
@@ -35,6 +45,8 @@
 	--danger-ink: #14090a;
 	--purple: #b48ead;
 	--dot-off: #2b323b;
+
+	/* Fixed chrome tokens. */
 	--switch-off: #1b232c;
 	--switch-on: #2c71d7;
 	--switch-on-hover: #22549e;

@@ -62,7 +62,7 @@ export const SETTINGS_SCHEMA: SettingDef[] = [
 		section: 'cockpit',
 		group: 'General',
 		label: 'Follow VS Code theme',
-		description: 'Use the active VS Code theme colours. Off keeps the built-in dark palette.',
+		description: 'Uses the VS Code theme base background and text colour. Accents, buttons and fonts stay Orion\u2019s.',
 		type: 'toggle',
 		storage: 'config',
 	},
