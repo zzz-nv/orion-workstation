@@ -20,7 +20,7 @@ function send(message) {
 
 /* ---------- theme ---------- */
 
-const THEME_PROPS = ['--bg', '--text'];
+const THEME_PROPS = ['--bg', '--content-text'];
 
 function applyTheme(palette) {
 	const root = document.documentElement;

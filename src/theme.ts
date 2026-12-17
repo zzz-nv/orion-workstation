@@ -38,9 +38,9 @@ interface ThemeContribution {
 
 /**
  * Reads only the base colours from the active dark theme: the primary
- * background and the foreground text. Derived surfaces, accents and chrome
- * stay declared in cockpit.css. Light themes fall back to the built-in
- * One Dark Pro Night Flat base.
+ * background and the foreground text for content areas. Derived surfaces,
+ * accents and UI chrome stay declared in cockpit.css. Light themes fall back
+ * to the built-in One Dark Pro Night Flat base.
  */
 export function resolveThemePalette(): ThemePalette | null {
 	if (vscode.window.activeColorTheme.kind !== vscode.ColorThemeKind.Dark) {
@@ -90,7 +90,7 @@ export function resolveThemePalette(): ThemePalette | null {
 			return {
 				vars: {
 					'--bg': bg,
-					'--text': text,
+					'--content-text': text,
 				},
 				ansi,
 			};

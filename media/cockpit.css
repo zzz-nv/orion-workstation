@@ -2,26 +2,29 @@
 	/*
 	 * ---- colour kit ----
 	 * Built-in base: One Dark Pro Night Flat. When following the VS Code theme
-	 * only --bg and --text are replaced; every other colour derives from those
-	 * or is fixed Orion colour. All panels share the theme base; only the
-	 * console (--sunken) is darker and raised controls step up slightly.
+	 * only --bg and --content-text are replaced. Surfaces derive from those;
+	 * UI chrome text (notes, git, servers, console headers/buttons/settings,
+	 * file lists) and the accent/status palette stay fixed Orion colours.
 	 */
 	--bg: #16191d;
 	--panel: var(--bg);
 	--panel-2: var(--bg);
-	--text: #abb2bf;
+	--text: #ccd3dd;
+	--dim: #838c99;
+	--faint: #565f69;
+	--content-text: #abb2bf;
 
-	/* Derived from the base and text. */
-	--line: color-mix(in srgb, var(--text) 12%, var(--panel));
-	--line-soft: color-mix(in srgb, var(--text) 5%, var(--panel));
-	--line-strong: color-mix(in srgb, var(--text) 28%, var(--panel));
-	--line-focus: color-mix(in srgb, var(--text) 22%, var(--panel));
+	/* Derived from the base and theme content text. */
+	--line: color-mix(in srgb, var(--content-text) 12%, var(--panel));
+	--line-soft: color-mix(in srgb, var(--content-text) 5%, var(--panel));
+	--line-strong: color-mix(in srgb, var(--content-text) 28%, var(--panel));
+	--line-focus: color-mix(in srgb, var(--content-text) 22%, var(--panel));
 	--sunken: color-mix(in srgb, var(--panel) 90%, #000);
-	--raised: color-mix(in srgb, var(--text) 8%, var(--panel));
-	--raised-hover: color-mix(in srgb, var(--text) 10%, var(--raised));
-	--hover-fill: color-mix(in srgb, var(--text) 8%, var(--panel));
-	--dim: color-mix(in srgb, var(--text) 63%, var(--panel));
-	--faint: color-mix(in srgb, var(--text) 40%, var(--panel));
+	--raised: color-mix(in srgb, var(--content-text) 8%, var(--panel));
+	--raised-hover: color-mix(in srgb, var(--content-text) 10%, var(--raised));
+	--hover-fill: color-mix(in srgb, var(--content-text) 8%, var(--panel));
+	--content-dim: color-mix(in srgb, var(--content-text) 63%, var(--panel));
+	--content-faint: color-mix(in srgb, var(--content-text) 40%, var(--panel));
 
 	/* Fixed Orion accent and status palette. */
 	--accent: #7aa2f7;
@@ -746,6 +749,7 @@ select:focus-visible {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
+	color: var(--content-text);
 	font-weight: 500;
 }
 
@@ -1010,7 +1014,7 @@ select:focus-visible {
 }
 
 .diff-empty {
-	color: var(--dim);
+	color: var(--content-dim);
 	padding: 0.8em 1.2em;
 }
 
@@ -1027,12 +1031,12 @@ select:focus-visible {
 	display: grid;
 	grid-template-columns: 2.6em 2.6em minmax(0, 1fr);
 	padding: 0.45em 0.9em 0.45em 0.75em;
-	color: var(--text);
+	color: var(--content-text);
 	font-weight: 400;
 }
 
 .diff-no {
-	color: var(--faint);
+	color: var(--content-faint);
 	text-align: right;
 	padding-right: 0.7em;
 	user-select: none;
@@ -1146,14 +1150,14 @@ select:focus-visible {
 }
 
 .gdir {
-	color: var(--faint);
+	color: var(--content-faint);
 	flex: 0 1 auto;
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
 
 .gname {
-	color: var(--text);
+	color: var(--content-text);
 	flex: 0 0 auto;
 }
 
@@ -1584,6 +1588,7 @@ select:focus-visible {
 	align-items: baseline;
 	padding: 0.45em 1.1em;
 	font-size: 0.9em;
+	color: var(--content-text);
 	cursor: pointer;
 	user-select: none;
 }
@@ -1594,7 +1599,7 @@ select:focus-visible {
 
 .commit-hash {
 	font-family: var(--mono);
-	color: var(--dim);
+	color: var(--content-dim);
 }
 
 .commit-subject {
@@ -1605,7 +1610,7 @@ select:focus-visible {
 
 .commit-when {
 	font-size: 0.82em;
-	color: var(--faint);
+	color: var(--content-faint);
 	white-space: nowrap;
 }
 
@@ -1898,7 +1903,7 @@ select:focus-visible {
 	line-height: 1.75;
 	font-family: inherit;
 	font-size: 1em;
-	color: var(--text);
+	color: var(--content-text);
 	outline: none;
 }
 
@@ -1911,7 +1916,7 @@ select:focus-visible {
 	line-height: 1.75;
 	font-family: inherit;
 	font-size: 1em;
-	color: var(--text);
+	color: var(--content-text);
 }
 
 .note-text .ql-editor p {
@@ -2004,6 +2009,7 @@ select:focus-visible {
 	padding: 0.4em 1.4em 0.8em 1.4em;
 	font-family: var(--mono);
 	line-height: 1.45;
+	color: var(--content-text);
 	overflow-y: auto;
 	overflow-x: hidden;
 }
@@ -2083,7 +2089,7 @@ select:focus-visible {
 	margin-left: 4.8em;
 	padding: 0.05em 0 0.05em 0.7em;
 	border-left: 2px solid var(--line);
-	color: var(--dim);
+	color: var(--content-dim);
 	font-size: 0.95em;
 	line-height: 1.5;
 	white-space: pre-wrap;

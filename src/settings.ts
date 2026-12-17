@@ -62,7 +62,7 @@ export const SETTINGS_SCHEMA: SettingDef[] = [
 		section: 'cockpit',
 		group: 'General',
 		label: 'Follow VS Code theme',
-		description: 'Uses the VS Code theme base background and text colour. Accents, buttons and fonts stay Orion\u2019s.',
+		description: 'Uses the VS Code theme background and content text colour. Panel chrome, accents, buttons and fonts stay Orion\u2019s.',
 		type: 'toggle',
 		storage: 'config',
 	},
