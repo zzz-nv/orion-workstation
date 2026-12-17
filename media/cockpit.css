@@ -1090,6 +1090,11 @@ select:focus-visible {
 	padding: 0 0.9em 0 1.4em;
 	cursor: pointer;
 	user-select: none;
+	transition: background 120ms ease;
+}
+
+.gfile:hover {
+	background: var(--hover-fill);
 }
 
 .st {
