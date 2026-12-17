@@ -90,7 +90,7 @@ function handleMessage(message) {
 		syncUiScale(settingsState.uiScale);
 		applyLayout(settingsState.layout);
 		if (!settingsOverlay.hidden) {
-			renderSettingsSection();
+			syncSettingsSection();
 		}
 	} else if (message.type === 'cwd') {
 		cmdRoot.textContent = message.name || '';
@@ -1669,12 +1669,51 @@ function makeLayoutIcon(value) {
 	return svg;
 }
 
+function makeLayoutCheck() {
+	const check = document.createElement('span');
+	check.className = 'layout-check';
+	const icon = svgNode('svg', { viewBox: '0 0 16 16', 'aria-hidden': 'true' });
+	icon.append(svgNode('path', { d: 'M3.5 8.5 L6.5 11.5 L12.5 4.5' }));
+	check.append(icon);
+	return check;
+}
+
+function setLayoutCardActive(card, active) {
+	card.classList.toggle('is-active', active);
+	card.setAttribute('aria-pressed', String(active));
+	const existing = card.querySelector('.layout-check');
+	if (active && !existing) {
+		card.append(makeLayoutCheck());
+	} else if (!active && existing) {
+		existing.remove();
+	}
+}
+
+function syncSettingsSection() {
+	for (const button of settingsContent.querySelectorAll('.switch[data-key]')) {
+		const on = Boolean(settingsState[button.dataset.key]);
+		button.classList.toggle('is-on', on);
+		button.setAttribute('aria-checked', String(on));
+	}
+
+	for (const button of settingsContent.querySelectorAll('.segmented button[data-key]')) {
+		const active = String(settingsState[button.dataset.key] ?? '') === button.dataset.value;
+		button.classList.toggle('is-active', active);
+	}
+
+	for (const card of settingsContent.querySelectorAll('.layout-card[data-key]')) {
+		const active = String(settingsState[card.dataset.key] ?? '') === card.dataset.value;
+		setLayoutCardActive(card, active);
+	}
+}
+
 function renderSettingControl(def) {
 	if (def.type === 'toggle') {
 		const on = Boolean(settingsState[def.key]);
 		const button = document.createElement('button');
 		button.type = 'button';
 		button.className = 'switch' + (on ? ' is-on' : '');
+		button.dataset.key = def.key;
 		button.setAttribute('role', 'switch');
 		button.setAttribute('aria-checked', String(on));
 		const knob = document.createElement('span');
@@ -1683,8 +1722,9 @@ function renderSettingControl(def) {
 		button.addEventListener('click', () => {
 			const next = !Boolean(settingsState[def.key]);
 			settingsState[def.key] = next;
+			button.classList.toggle('is-on', next);
+			button.setAttribute('aria-checked', String(next));
 			send({ type: 'set-setting', key: def.key, value: next });
-			renderSettingsSection();
 		});
 		return button;
 	}
@@ -1696,11 +1736,15 @@ function renderSettingControl(def) {
 			const button = document.createElement('button');
 			button.type = 'button';
 			button.textContent = option.label;
+			button.dataset.key = def.key;
+			button.dataset.value = String(option.value);
 			button.classList.toggle('is-active', settingsState[def.key] === option.value);
 			button.addEventListener('click', () => {
 				settingsState[def.key] = option.value;
+				for (const sibling of wrap.querySelectorAll('button[data-key]')) {
+					sibling.classList.toggle('is-active', sibling === button);
+				}
 				send({ type: 'set-setting', key: def.key, value: option.value });
-				renderSettingsSection();
 			});
 			wrap.append(button);
 		}
@@ -1711,30 +1755,23 @@ function renderSettingControl(def) {
 		const grid = document.createElement('div');
 		grid.className = 'layout-grid';
 		for (const option of def.options || []) {
-			const active = settingsState[def.key] === option.value;
 			const card = document.createElement('button');
 			card.type = 'button';
-			card.className = 'layout-card' + (active ? ' is-active' : '');
+			card.className = 'layout-card';
 			card.title = option.label;
+			card.dataset.key = def.key;
+			card.dataset.value = String(option.value);
 			card.setAttribute('aria-label', option.label);
-			card.setAttribute('aria-pressed', String(active));
-
 			card.append(makeLayoutIcon(option.value));
-
-			if (active) {
-				const check = document.createElement('span');
-				check.className = 'layout-check';
-				const icon = svgNode('svg', { viewBox: '0 0 16 16', 'aria-hidden': 'true' });
-				icon.append(svgNode('path', { d: 'M3.5 8.5 L6.5 11.5 L12.5 4.5' }));
-				check.append(icon);
-				card.append(check);
-			}
+			setLayoutCardActive(card, settingsState[def.key] === option.value);
 
 			card.addEventListener('click', () => {
 				settingsState[def.key] = option.value;
 				applyLayout(option.value);
+				for (const sibling of grid.querySelectorAll('.layout-card[data-key]')) {
+					setLayoutCardActive(sibling, sibling === card);
+				}
 				send({ type: 'set-setting', key: def.key, value: option.value });
-				renderSettingsSection();
 			});
 			grid.append(card);
 		}
