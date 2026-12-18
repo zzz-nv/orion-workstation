@@ -221,10 +221,10 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 		<div class="settings-body">
 			<nav class="settings-nav" id="settings-nav">
 				<button class="settings-tab is-active" type="button" data-section="cockpit">Cockpit</button>
-				<button class="settings-tab" type="button" data-section="notes">Notes</button>
 				<button class="settings-tab" type="button" data-section="git">Git</button>
 				<button class="settings-tab" type="button" data-section="servers">Servers</button>
 				<button class="settings-tab" type="button" data-section="console">Console</button>
+				<button class="settings-tab" type="button" data-section="notes">Notes</button>
 			</nav>
 			<div class="settings-content" id="settings-content"></div>
 		</div>
@@ -251,7 +251,7 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 
 <div class="modal-backdrop" id="phrase-modal" hidden>
 	<div class="modal">
-		<div class="modal-title">Discard &amp; push</div>
+		<div class="modal-title" id="phrase-title">Discard &amp; push</div>
 		<div class="modal-text" id="phrase-text"></div>
 		<label class="field">
 			<span>Type confirm</span>
@@ -261,6 +261,23 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 			<span class="head-spacer"></span>
 			<button class="modal-btn" id="phrase-cancel" type="button">Cancel</button>
 			<button class="modal-btn is-danger" id="phrase-ok" type="button" disabled>Discard &amp; push</button>
+		</div>
+	</div>
+</div>
+
+<div class="modal-backdrop" id="branch-modal" hidden>
+	<div class="modal">
+		<div class="modal-title">New branch</div>
+		<label class="field">
+			<span>Branch name</span>
+			<input id="branch-modal-input" type="text" spellcheck="false" autocomplete="off" />
+		</label>
+		<div class="field-error" id="branch-modal-error"></div>
+		<div class="modal-actions">
+			<span class="head-spacer"></span>
+			<button class="modal-btn" id="branch-modal-cancel" type="button">Cancel</button>
+			<button class="modal-btn" id="branch-modal-push" type="button" hidden>Create &amp; push</button>
+			<button class="modal-btn is-primary" id="branch-modal-create" type="button">Create</button>
 		</div>
 	</div>
 </div>

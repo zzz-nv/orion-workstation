@@ -79,7 +79,32 @@ function handleMessage(message) {
 		updateCommitButton();
 		updatePushButton();
 	} else if (message.type === 'branches') {
-		renderBranches(message.list);
+		branchHasRemote = Boolean(message.hasRemote);
+		renderBranches(Array.isArray(message.list) ? message.list : []);
+		if (!branchModal.hidden) {
+			branchModalPush.hidden = !branchHasRemote;
+			updateBranchModalButtons();
+		}
+		if (!settingsOverlay.hidden && settingsSection === 'git') {
+			renderSettingsSection();
+		}
+	} else if (message.type === 'branch-result') {
+		branchBusy = false;
+		const ok = Boolean(message.ok);
+		const text = typeof message.text === 'string' && message.text ? message.text : ok ? 'Done' : 'Branch action failed';
+		if (message.action === 'create') {
+			const created = message.created === true;
+			if (ok || created) {
+				branchModal.hidden = true;
+				branchModalInput.value = '';
+			} else if (!branchModal.hidden) {
+				branchModalError.textContent = text;
+			}
+			updateBranchModalButtons();
+		}
+		if (!settingsOverlay.hidden && settingsSection === 'git') {
+			renderSettingsSection();
+		}
 	} else if (message.type === 'git-diff') {
 		handleGitDiff(message);
 	} else if (message.type === 'settings') {
@@ -307,7 +332,16 @@ const branchPop = document.getElementById('branch-pop');
 const branchList = document.getElementById('branch-list');
 let branchesOpen = false;
 let branchCache = [];
+let branchHasRemote = false;
+let branchBusy = false;
 let lastBranchName = '';
+
+const branchModal = document.getElementById('branch-modal');
+const branchModalInput = document.getElementById('branch-modal-input');
+const branchModalError = document.getElementById('branch-modal-error');
+const branchModalCancel = document.getElementById('branch-modal-cancel');
+const branchModalCreate = document.getElementById('branch-modal-create');
+const branchModalPush = document.getElementById('branch-modal-push');
 
 function renderBranchLoading() {
 	const row = document.createElement('div');
@@ -374,8 +408,12 @@ document.addEventListener('keydown', (event) => {
 
 function renderBranches(list) {
 	branchCache = list;
+	const localNames = new Set(list.filter((branch) => !branch.remote).map((branch) => branch.name));
+	const popup = list.filter(
+		(branch) => !branch.remote || !localNames.has(branch.name.replace(/^[^/]+\//, ''))
+	);
 	branchList.replaceChildren(
-		...list.map((branch) => {
+		...popup.map((branch) => {
 			const row = document.createElement('button');
 			row.type = 'button';
 			row.className = 'branch-row' + (branch.current ? ' is-current' : '');
@@ -390,6 +428,281 @@ function renderBranches(list) {
 			return row;
 		})
 	);
+}
+
+/* ---------- branch manager (settings) ---------- */
+
+function updateBranchModalButtons() {
+	const disabled = branchBusy || !branchModalInput.value.trim();
+	branchModalCreate.disabled = disabled;
+	branchModalPush.disabled = disabled;
+	branchModalInput.disabled = branchBusy;
+	branchModalCancel.disabled = branchBusy;
+}
+
+function openBranchModal() {
+	if (branchBusy) {
+		return;
+	}
+	branchModalInput.value = '';
+	branchModalError.textContent = '';
+	branchModalPush.hidden = !branchHasRemote;
+	updateBranchModalButtons();
+	branchModal.hidden = false;
+	branchModalInput.focus();
+}
+
+function closeBranchModal() {
+	if (branchBusy) {
+		return;
+	}
+	branchModal.hidden = true;
+	branchModalError.textContent = '';
+	branchModalInput.value = '';
+}
+
+function submitBranchModal(push) {
+	const name = branchModalInput.value.trim();
+	if (!name || branchBusy) {
+		return;
+	}
+	branchBusy = true;
+	branchModalError.textContent = '';
+	updateBranchModalButtons();
+	send({ type: 'create-branch', branch: name, push });
+}
+
+branchModalInput.addEventListener('input', () => {
+	branchModalError.textContent = '';
+	updateBranchModalButtons();
+});
+branchModalInput.addEventListener('keydown', (event) => {
+	if (event.key === 'Escape') {
+		event.preventDefault();
+		event.stopPropagation();
+		closeBranchModal();
+	} else if (event.key === 'Enter' && !branchBusy) {
+		event.preventDefault();
+		event.stopPropagation();
+		submitBranchModal(false);
+	}
+});
+branchModalCreate.addEventListener('click', () => submitBranchModal(false));
+branchModalPush.addEventListener('click', () => submitBranchModal(true));
+branchModalCancel.addEventListener('click', closeBranchModal);
+
+document.addEventListener('keydown', (event) => {
+	if (branchModal.hidden) {
+		return;
+	}
+	if (event.key === 'Escape') {
+		event.preventDefault();
+		event.stopImmediatePropagation();
+		closeBranchModal();
+	}
+});
+
+async function deleteLocalBranchFlow(branch) {
+	if (branchBusy || branch.current) {
+		return;
+	}
+	const name = branch.name;
+	const typed = await typeConfirm(
+		`This permanently deletes the local branch "${name}". Type "${name}" to confirm.`,
+		'Delete local',
+		name,
+		'Delete local branch'
+	);
+	if (!typed) {
+		return;
+	}
+	branchBusy = true;
+	renderSettingsSection();
+	send({ type: 'delete-branch', branch: name, remote: false });
+}
+
+async function deleteRemoteBranchFlow(remoteRef) {
+	if (branchBusy) {
+		return;
+	}
+	const typed = await typeConfirm(
+		`This deletes the remote branch "${remoteRef}". Type "${remoteRef}" to confirm.`,
+		'Delete remote',
+		remoteRef,
+		'Delete remote branch'
+	);
+	if (!typed) {
+		return;
+	}
+	branchBusy = true;
+	renderSettingsSection();
+	send({ type: 'delete-remote-branch', branch: remoteRef });
+}
+
+function renderBranchManager() {
+	const root = document.createElement('div');
+	root.className = 'branch-manager';
+
+	const toolbar = document.createElement('div');
+	toolbar.className = 'branch-toolbar';
+	const newBranch = document.createElement('button');
+	newBranch.type = 'button';
+	newBranch.className = 'modal-btn is-primary branch-new-btn';
+	newBranch.textContent = 'New branch';
+	newBranch.disabled = branchBusy;
+	newBranch.addEventListener('click', openBranchModal);
+	toolbar.append(newBranch);
+
+	const rows = document.createElement('div');
+	rows.className = 'branch-rows';
+	const all = branchCache || [];
+	const locals = all.filter((branch) => !branch.remote);
+	const remotes = all.filter((branch) => branch.remote);
+	const localNames = new Set(locals.map((branch) => branch.name));
+	const remoteByLocal = new Map();
+	for (const remote of remotes) {
+		const slash = remote.name.indexOf('/');
+		const short = slash === -1 ? remote.name : remote.name.slice(slash + 1);
+		if (!remoteByLocal.has(short)) {
+			remoteByLocal.set(short, remote.name);
+		}
+	}
+	const remoteOnly = remotes.filter((remote) => {
+		const slash = remote.name.indexOf('/');
+		return !localNames.has(slash === -1 ? remote.name : remote.name.slice(slash + 1));
+	});
+
+	const rowsModel = [
+		...locals.map((branch) => ({
+			...branch,
+			remoteRef: remoteByLocal.get(branch.name) ?? branch.upstream ?? null,
+		})),
+		...remoteOnly.map((branch) => ({ ...branch })),
+	];
+
+	for (const branch of rowsModel) {
+		const row = document.createElement('div');
+		row.className = 'branch-item' + (branch.current ? ' is-current' : ' is-switchable');
+		if (!branch.current) {
+			row.title = branch.remote ? `Check out ${branch.name}` : `Switch to ${branch.name}`;
+			row.addEventListener('click', (event) => {
+				if (branchBusy || event.target.closest('button')) {
+					return;
+				}
+				send({ type: 'checkout', branch: branch.name, remote: branch.remote });
+			});
+		}
+
+		const main = document.createElement('div');
+		main.className = 'branch-main';
+
+		const name = document.createElement('span');
+		name.className = 'branch-name';
+		name.textContent = branch.name;
+		name.title = branch.name;
+		main.append(name);
+
+		if (branch.current) {
+			const currentTag = document.createElement('span');
+			currentTag.className = 'branch-tag is-current';
+			currentTag.textContent = 'current';
+			main.append(currentTag);
+		}
+
+		const tags = document.createElement('span');
+		tags.className = 'branch-tags';
+
+		if (!branch.remote) {
+			const localTag = document.createElement('span');
+			localTag.className = 'branch-tag is-local';
+			localTag.textContent = 'local';
+			tags.append(localTag);
+		}
+
+		if (branch.remote || branch.remoteRef) {
+			const remoteTag = document.createElement('span');
+			remoteTag.className = 'branch-tag is-remote';
+			remoteTag.textContent = 'remote';
+			tags.append(remoteTag);
+		}
+
+		main.append(tags);
+
+		const sub = document.createElement('div');
+		sub.className = 'branch-sub';
+
+		const info = document.createElement('span');
+		info.className = 'branch-upstream';
+		if (branch.remote) {
+			info.textContent = 'remote only';
+		} else if (branch.remoteRef || branch.upstream) {
+			const ref = branch.remoteRef ?? branch.upstream;
+			info.textContent = `\u2192 ${ref}`;
+			info.title = `Upstream: ${ref}`;
+		} else {
+			info.textContent = 'local only';
+		}
+		sub.append(info);
+
+		const actions = document.createElement('span');
+		actions.className = 'branch-actions';
+		if (branch.current) {
+			actions.title = 'The checked out branch cannot be deleted';
+		}
+
+		if (!branch.remote) {
+			const deleteLocal = document.createElement('button');
+			deleteLocal.type = 'button';
+			deleteLocal.className = 'modal-btn is-danger branch-delete';
+			deleteLocal.textContent = 'Delete local';
+			deleteLocal.disabled = branchBusy || branch.current;
+			if (!branch.current) {
+				deleteLocal.addEventListener('click', (event) => {
+					event.stopPropagation();
+					void deleteLocalBranchFlow(branch);
+				});
+			}
+			actions.append(deleteLocal);
+
+			if (branch.remoteRef) {
+				const deleteRemote = document.createElement('button');
+				deleteRemote.type = 'button';
+				deleteRemote.className = 'modal-btn is-danger branch-delete';
+				deleteRemote.textContent = 'Delete remote';
+				deleteRemote.disabled = branchBusy;
+				deleteRemote.addEventListener('click', (event) => {
+					event.stopPropagation();
+					void deleteRemoteBranchFlow(branch.remoteRef);
+				});
+				actions.append(deleteRemote);
+			}
+		} else {
+			const deleteRemote = document.createElement('button');
+			deleteRemote.type = 'button';
+			deleteRemote.className = 'modal-btn is-danger branch-delete';
+			deleteRemote.textContent = 'Delete remote';
+			deleteRemote.disabled = branchBusy;
+			deleteRemote.addEventListener('click', (event) => {
+				event.stopPropagation();
+				void deleteRemoteBranchFlow(branch.name);
+			});
+			actions.append(deleteRemote);
+		}
+
+		sub.append(actions);
+		row.append(main, sub);
+		rows.append(row);
+	}
+
+	if (rowsModel.length === 0) {
+		const empty = document.createElement('div');
+		empty.className = 'branch-none';
+		empty.textContent = 'No branches';
+		rows.append(empty);
+	}
+
+	root.append(toolbar, rows);
+	return root;
 }
 
 /* ---------- git diff ---------- */
@@ -1008,13 +1321,17 @@ document.addEventListener('keydown', (event) => {
 /* ---------- typed confirmation ---------- */
 
 const phraseModal = document.getElementById('phrase-modal');
+const phraseTitle = document.getElementById('phrase-title');
 const phraseText = document.getElementById('phrase-text');
 const phraseInput = document.getElementById('phrase-input');
 const phraseOk = document.getElementById('phrase-ok');
 const phraseCancel = document.getElementById('phrase-cancel');
 let phraseResolve = null;
+let phraseExpected = 'confirm';
 
-function typeConfirm(text, okLabel) {
+function typeConfirm(text, okLabel, expected = 'confirm', title = 'Discard & push') {
+	phraseTitle.textContent = title;
+	phraseExpected = expected.trim();
 	phraseText.textContent = text;
 	phraseOk.textContent = okLabel;
 	phraseInput.value = '';
@@ -1037,7 +1354,7 @@ function closePhrase(result) {
 }
 
 phraseInput.addEventListener('input', () => {
-	phraseOk.disabled = phraseInput.value.trim().toLowerCase() !== 'confirm';
+	phraseOk.disabled = phraseInput.value.trim().toLowerCase() !== phraseExpected.toLowerCase();
 });
 phraseOk.addEventListener('click', () => closePhrase(true));
 phraseCancel.addEventListener('click', () => closePhrase(false));
@@ -1821,6 +2138,7 @@ const settingsLabels = {
 
 const settingsDescriptions = {
 	cockpit: 'Layout, scale and theme for the cockpit window.',
+	git: 'Create and remove branches without leaving the cockpit.',
 };
 let settingsSection = 'cockpit';
 let settingsSchema = [];
@@ -2024,6 +2342,10 @@ function renderSettingControl(def) {
 		return grid;
 	}
 
+	if (def.type === 'branches') {
+		return renderBranchManager();
+	}
+
 	return document.createElement('span');
 }
 
@@ -2080,7 +2402,8 @@ function renderSettingsSection() {
 			card.className = 'setting-card';
 
 			const row = document.createElement('div');
-			row.className = 'setting-row' + (def.type === 'toggle' ? ' is-inline' : '');
+			row.className =
+				'setting-row' + (def.type === 'toggle' ? ' is-inline' : '') + (def.type === 'branches' ? ' is-branches' : '');
 
 			const text = document.createElement('div');
 			text.className = 'setting-text';
@@ -2114,12 +2437,18 @@ for (const tab of settingsTabs) {
 	tab.addEventListener('click', () => {
 		settingsSection = tab.dataset.section;
 		renderSettingsSection();
+		if (settingsSection === 'git') {
+			send({ type: 'branches' });
+		}
 	});
 }
 
 function openSettings() {
 	settingsOverlay.hidden = false;
 	renderSettingsSection();
+	if (settingsSection === 'git') {
+		send({ type: 'branches' });
+	}
 }
 
 function closeSettings() {

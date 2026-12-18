@@ -2,7 +2,7 @@ import { spawn } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { amendMessage, attachDiffStats, buildGitState, checkoutBranch, commitChanges, commitCount, commitFileList, emptyGitState, fetchRemote, forcePushChanges, getGitApi, GitRepository, listBranches, pullFastForward, pushChanges, readFileDiff, readLog, recentCommits, resetTo, revertCommit, shortHead, stageAll, stageFile, unstageAll, unstageFile } from './git';
+import { amendMessage, attachDiffStats, branchUpstream, buildGitState, checkoutBranch, commitChanges, commitCount, commitFileList, createBranch, deleteBranch, deleteRemoteBranch, emptyGitState, fetchRemote, forcePushChanges, getGitApi, GitRepository, hasOriginRemote, listBranches, pullFastForward, pushChanges, readFileDiff, readLog, recentCommits, resetTo, revertCommit, shortHead, stageAll, stageFile, unstageAll, unstageFile } from './git';
 import { OrionServer, startServer } from './server';
 import { reapOrphans, writeProcesses } from './reap';
 import { loadServers, saveServers, ServerConfig } from './servers';
@@ -98,6 +98,19 @@ function pushGit() {
 				sendGitState(state);
 			}
 		});
+}
+
+async function pushBranches() {
+	if (!repo) {
+		return;
+	}
+	const root = repo.rootUri.fsPath;
+	try {
+		const [list, hasRemote] = await Promise.all([listBranches(root), hasOriginRemote(root)]);
+		server?.send({ type: 'branches', list, hasRemote });
+	} catch (error) {
+		sendLog('git', describeError(error, 'could not read branches'), 'error');
+	}
 }
 
 /** Re-reads the repo, then pushes. Needed after our own writes: the built-in
@@ -984,14 +997,107 @@ function handleMessage(message: unknown) {
 	}
 
 	if (payload.type === 'branches') {
-		if (!repo) {
+		void pushBranches();
+		return;
+	}
+
+	if (payload.type === 'create-branch') {
+		if (!repo || typeof payload.branch !== 'string') {
 			return;
 		}
-		listBranches(repo.rootUri.fsPath)
-			.then((list) => server?.send({ type: 'branches', list }))
-			.catch((error) => {
-				sendLog('git', describeError(error, 'could not read branches'), 'error');
-			});
+		const root = repo.rootUri.fsPath;
+		const name = payload.branch.trim();
+		const push = payload.push === true;
+
+		queueGit(async () => {
+			let created = false;
+			let ok = false;
+			let text = '';
+			try {
+				await createBranch(root, name);
+				created = true;
+				if (push) {
+					await pushChanges(root, name, true);
+				}
+				text = push ? `Created and pushed branch "${name}"` : `Created branch "${name}"`;
+				ok = true;
+				sendLog('git', text, 'ok');
+			} catch (error) {
+				text =
+					created && push
+						? `Created branch "${name}" locally, but push failed: ${describeError(error, 'push failed')}`
+						: describeError(error, 'could not create branch');
+				sendLog('git', text, 'error');
+			}
+			await refreshGit();
+			await pushBranches();
+			server?.send({ type: 'branch-result', action: 'create', ok, created, branch: name, text });
+		});
+		return;
+	}
+
+	if (payload.type === 'delete-branch') {
+		if (!repo || typeof payload.branch !== 'string') {
+			return;
+		}
+		const root = repo.rootUri.fsPath;
+		const name = payload.branch.trim();
+		const remote = payload.remote === true;
+
+		queueGit(async () => {
+			let deletedLocal = false;
+			let ok = false;
+			let text = '';
+			try {
+				const upstream = remote ? await branchUpstream(root, name) : null;
+				if (remote && !upstream) {
+					throw new Error(`Branch "${name}" has no remote upstream`);
+				}
+				// Safe delete only: unmerged branches are refused by git.
+				await deleteBranch(root, name);
+				deletedLocal = true;
+				if (remote && upstream) {
+					await deleteRemoteBranch(root, upstream);
+				}
+				text = remote ? `Deleted branch "${name}" locally and on remote` : `Deleted branch "${name}"`;
+				ok = true;
+				sendLog('git', text, 'ok');
+			} catch (error) {
+				text = deletedLocal
+					? `Deleted branch "${name}" locally, but remote delete failed: ${describeError(error, 'remote delete failed')}`
+					: describeError(error, 'could not delete branch');
+				sendLog('git', text, 'error');
+			}
+			await refreshGit();
+			await pushBranches();
+			server?.send({ type: 'branch-result', action: 'delete', ok, branch: name, remote, text });
+		});
+		return;
+	}
+
+	if (payload.type === 'delete-remote-branch') {
+		if (!repo || typeof payload.branch !== 'string') {
+			return;
+		}
+		const root = repo.rootUri.fsPath;
+		const ref = payload.branch.trim();
+
+		queueGit(async () => {
+			let ok = false;
+			let text = '';
+			try {
+				await deleteRemoteBranch(root, ref);
+				text = `Deleted remote branch "${ref}"`;
+				ok = true;
+				sendLog('git', text, 'ok');
+			} catch (error) {
+				text = describeError(error, 'could not delete remote branch');
+				sendLog('git', text, 'error');
+			}
+			await refreshGit();
+			await pushBranches();
+			server?.send({ type: 'branch-result', action: 'delete', ok, branch: ref, remote: true, text });
+		});
 		return;
 	}
 
@@ -1006,11 +1112,12 @@ function handleMessage(message: unknown) {
 		queueGit(async () => {
 			try {
 				await checkoutBranch(root, branch, isRemote);
-				sendLog('git', `Checked out "${branch}"`, 'ok');
+				sendLog('git', `Checked out "${branch}"`, 'ok', false, true);
 			} catch (error) {
 				sendLog('git', describeError(error, 'checkout failed'), 'error');
 			}
 			await refreshGit();
+			await pushBranches();
 		});
 		return;
 	}

@@ -261,6 +261,7 @@ export interface BranchInfo {
 	name: string;
 	current: boolean;
 	remote: boolean;
+	upstream?: string;
 }
 
 async function gitOut(cwd: string, args: string[]): Promise<string> {
@@ -295,25 +296,36 @@ export async function pullFastForward(root: string): Promise<number> {
 
 export async function listBranches(root: string): Promise<BranchInfo[]> {
 	const [locals, remotes, current] = await Promise.all([
-		gitOut(root, ['for-each-ref', '--format=%(refname:short)', 'refs/heads']),
+		gitOut(root, ['for-each-ref', '--format=%(refname:short)\t%(upstream:short)', 'refs/heads']),
 		gitOut(root, ['for-each-ref', '--format=%(refname:short)', 'refs/remotes']),
 		gitOut(root, ['rev-parse', '--abbrev-ref', 'HEAD']).catch(() => ''),
 	]);
 
 	const currentName = current.trim();
-	const localRows = toBranchRows(locals, currentName, false);
-	const localNames = new Set(localRows.map((branch) => branch.name));
-
-	// A remote ref whose local counterpart exists is the same branch; hide the
-	// duplicate and keep only remote-only branches.
-	const remoteRows = toBranchRows(remotes, currentName, true).filter(
-		(branch) => !localNames.has(branch.name.replace(/^[^/]+\//, ''))
+	const localRows = toLocalBranchRows(locals, currentName).sort(
+		(a, b) => Number(b.current) - Number(a.current) || a.name.localeCompare(b.name)
 	);
+	const remoteRows = toBranchRows(remotes, currentName, true).sort((a, b) => a.name.localeCompare(b.name));
+	return [...localRows, ...remoteRows];
+}
 
-	const rows = [...localRows, ...remoteRows];
-
-	rows.sort((a, b) => Number(b.current) - Number(a.current) || a.name.localeCompare(b.name));
-	return rows;
+function toLocalBranchRows(text: string, currentName: string): BranchInfo[] {
+	return text
+		.split(/\r?\n/)
+		.map((line) => line.trimEnd())
+		.filter((line) => line.length > 0)
+		.map((line) => {
+			const tab = line.indexOf('\t');
+			const name = (tab === -1 ? line : line.slice(0, tab)).trim();
+			const upstream = (tab === -1 ? '' : line.slice(tab + 1)).trim();
+			return {
+				name,
+				current: name === currentName,
+				remote: false,
+				...(upstream ? { upstream } : {}),
+			};
+		})
+		.filter((branch) => branch.name.length > 0);
 }
 
 function toBranchRows(text: string, currentName: string, remote: boolean): BranchInfo[] {
@@ -343,6 +355,77 @@ export async function checkoutBranch(root: string, name: string, remote: boolean
 	const hasLocal = branches.some((branch) => !branch.remote && branch.name === localName);
 
 	await runGit(root, hasLocal ? ['checkout', localName] : ['checkout', '--track', name]);
+}
+
+export async function hasOriginRemote(root: string): Promise<boolean> {
+	const text = await gitOut(root, ['remote']).catch(() => '');
+	return text
+		.split(/\r?\n/)
+		.map((line) => line.trim())
+		.some((name) => name === 'origin');
+}
+
+async function branchExists(root: string, name: string): Promise<boolean> {
+	return gitOut(root, ['show-ref', '--verify', '--quiet', `refs/heads/${name}`])
+		.then(() => true)
+		.catch(() => false);
+}
+
+export async function createBranch(root: string, name: string): Promise<void> {
+	const trimmed = name.trim();
+	if (!trimmed || trimmed.startsWith('-')) {
+		throw new Error('Invalid branch name');
+	}
+	await gitOut(root, ['check-ref-format', '--branch', trimmed]);
+	if (await branchExists(root, trimmed)) {
+		throw new Error(`Branch "${trimmed}" already exists`);
+	}
+	await runGit(root, ['checkout', '-b', trimmed]);
+}
+
+export async function branchUpstream(root: string, name: string): Promise<string | null> {
+	try {
+		const text = await gitOut(root, ['rev-parse', '--abbrev-ref', '--symbolic-full-name', `${name}@{upstream}`]);
+		return text.trim() || null;
+	} catch {
+		return null;
+	}
+}
+
+export async function deleteBranch(root: string, name: string): Promise<void> {
+	const trimmed = name.trim();
+	if (!trimmed || trimmed.startsWith('-')) {
+		throw new Error('Invalid branch name');
+	}
+	if (!(await branchExists(root, trimmed))) {
+		throw new Error(`Branch "${trimmed}" does not exist`);
+	}
+	const current = await gitOut(root, ['rev-parse', '--abbrev-ref', 'HEAD']).catch(() => '');
+	if (current.trim() === trimmed) {
+		throw new Error('Cannot delete the current branch');
+	}
+	// Safe delete only: unmerged branches are refused by git.
+	await runGit(root, ['branch', '-d', trimmed]);
+}
+
+export async function deleteRemoteBranch(root: string, upstream: string): Promise<void> {
+	const ref = upstream.trim();
+	if (!ref || ref.startsWith('-') || ref.startsWith('/')) {
+		throw new Error('Invalid remote branch');
+	}
+	const slash = ref.indexOf('/');
+	if (slash <= 0 || slash === ref.length - 1) {
+		throw new Error('No remote upstream to delete');
+	}
+	const exists = await gitOut(root, ['show-ref', '--verify', '--quiet', `refs/remotes/${ref}`])
+		.then(() => true)
+		.catch(() => false);
+	if (!exists) {
+		throw new Error(`Remote branch "${ref}" does not exist`);
+	}
+	const remote = ref.slice(0, slash);
+	const remoteBranch = ref.slice(slash + 1);
+	await runGit(root, ['push', '--delete', remote, remoteBranch]);
 }
 
 export async function stageAll(root: string): Promise<void> {

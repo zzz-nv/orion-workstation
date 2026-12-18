@@ -32,8 +32,8 @@ export interface SettingDef {
 	group?: string;
 	label: string;
 	description?: string;
-	type: 'toggle' | 'choice' | 'layout' | 'number' | 'text';
-	storage: 'config' | 'store';
+	type: 'toggle' | 'choice' | 'layout' | 'branches' | 'number' | 'text';
+	storage: 'config' | 'store' | 'none';
 	options?: SettingOption[];
 }
 
@@ -65,6 +65,13 @@ export const SETTINGS_SCHEMA: SettingDef[] = [
 		description: 'Uses the VS Code theme background and content text colour. Panel chrome, accents, buttons and fonts stay Orion\u2019s.',
 		type: 'toggle',
 		storage: 'config',
+	},
+	{
+		key: 'branches',
+		section: 'git',
+		label: 'Branches',
+		type: 'branches',
+		storage: 'none',
 	},
 ];
 

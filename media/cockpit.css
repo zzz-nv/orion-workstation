@@ -1448,6 +1448,146 @@ select:focus-visible {
 	width: auto;
 }
 
+/* ---------- branch manager (Settings -> Git) ---------- */
+
+.setting-row.is-branches {
+	gap: 0.35em;
+}
+
+.setting-row.is-branches .setting-label {
+	font-size: 1.15em;
+	font-weight: 700;
+}
+
+.branch-manager {
+	display: flex;
+	flex-direction: column;
+	gap: 0.45em;
+	width: 100%;
+}
+
+.branch-toolbar {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+}
+
+.branch-new-btn {
+	flex: 0 0 auto;
+}
+
+.branch-rows {
+	display: flex;
+	flex-direction: column;
+	gap: 0.45em;
+}
+
+.branch-item {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	gap: 0.45em;
+	min-width: 0;
+	padding: 0.5em 0.55em 0.55em 0.7em;
+	background: var(--panel);
+	border: 1px solid var(--line);
+	border-radius: var(--radius-md);
+	transition: background 120ms ease, border-color 120ms ease;
+}
+
+.branch-item.is-current {
+	border-color: var(--line-strong);
+}
+
+.branch-item.is-switchable {
+	cursor: pointer;
+}
+
+.branch-main,
+.branch-sub {
+	display: flex;
+	align-items: center;
+	gap: 0.55em;
+	min-width: 0;
+}
+
+.branch-name {
+	flex: 0 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-family: var(--mono);
+	font-size: 1em;
+	color: var(--text);
+}
+
+.branch-tags {
+	flex: 0 0 auto;
+	display: flex;
+	align-items: center;
+	gap: 0.4em;
+	margin-left: auto;
+}
+
+.branch-tag {
+	flex: 0 0 auto;
+	padding: 0.18em 0.5em;
+	border-radius: var(--radius-xs);
+	background: var(--slate-soft);
+	color: var(--slate);
+	font-size: 0.74em;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+}
+
+.branch-tag.is-current {
+	background: var(--accent-soft);
+	color: var(--accent);
+}
+
+.branch-tag.is-local {
+	background: var(--slate-soft);
+	color: var(--slate);
+}
+
+.branch-tag.is-remote {
+	background: var(--amber-tint);
+	color: var(--amber);
+}
+
+.branch-upstream {
+	flex: 0 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-family: var(--mono);
+	font-size: 0.86em;
+	color: var(--dim);
+}
+
+.branch-actions {
+	flex: 0 0 auto;
+	display: flex;
+	align-items: center;
+	gap: 0.4em;
+	margin-left: auto;
+}
+
+.modal-btn.branch-delete {
+	height: 2.1em;
+	padding: 0 0.8em;
+	font-size: 0.85em;
+}
+
+.branch-none {
+	padding: 0.5em 0.55em;
+	color: var(--dim);
+	font-size: 0.9em;
+}
+
 .layout-grid {
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
