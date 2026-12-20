@@ -2,7 +2,7 @@ import { spawn } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { amendMessage, attachDiffStats, branchUpstream, buildGitState, checkoutBranch, commitChanges, commitCount, commitFileList, createBranch, deleteBranch, deleteRemoteBranch, emptyGitState, fetchRemote, forcePushChanges, getGitApi, GitRepository, hasOriginRemote, listBranches, pullFastForward, pushChanges, readFileDiff, readLog, recentCommits, resetTo, revertCommit, shortHead, stageAll, stageFile, unstageAll, unstageFile } from './git';
+import { amendMessage, attachDiffStats, branchUpstream, buildGitState, checkoutBranch, commitChanges, commitCount, commitFileList, createBranch, deleteBranch, deleteRemoteBranch, DiffCache, emptyGitState, fetchRemote, forcePushChanges, getGitApi, GitRepository, hasOriginRemote, listBranches, prefetchFileDiffs, pullFastForward, pushChanges, readFileDiff, readLog, recentCommits, resetTo, revertCommit, shortHead, stageAll, stageFile, unstageAll, unstageFile } from './git';
 import { OrionServer, startServer } from './server';
 import { reapOrphans, writeProcesses } from './reap';
 import { loadServers, saveServers, ServerConfig } from './servers';
@@ -63,6 +63,49 @@ function queueGit(task: () => Promise<void>) {
 }
 
 let gitPushSeq = 0;
+let diffPrefetchSeq = 0;
+let diffCache: DiffCache | null = null;
+let diffCachePromise: Promise<DiffCache> | null = null;
+
+function invalidateDiffCache() {
+	diffPrefetchSeq += 1;
+	diffCache = null;
+	diffCachePromise = null;
+}
+
+function startDiffPrefetch(root: string, state: ReturnType<typeof buildGitState>) {
+	const seq = ++diffPrefetchSeq;
+	diffCache = null;
+	const promise = prefetchFileDiffs(root, state).catch((): DiffCache => ({ unstaged: new Map(), staged: new Map() }));
+	diffCachePromise = promise;
+	void promise.then((cache) => {
+		if (seq === diffPrefetchSeq) {
+			diffCache = cache;
+		}
+	});
+}
+
+async function lookupCachedDiff(root: string, relativePath: string, staged: boolean, untracked: boolean) {
+	const side = staged ? 'staged' : 'unstaged';
+	const pending = diffCachePromise;
+
+	if (!diffCache && pending) {
+		try {
+			await pending;
+		} catch {
+			// fall through to on-demand
+		}
+	}
+
+	if (diffCache) {
+		const hit = diffCache[side].get(relativePath);
+		if (hit) {
+			return hit;
+		}
+	}
+
+	return readFileDiff(root, relativePath, staged, untracked);
+}
 
 function sendGitState(state: ReturnType<typeof buildGitState>) {
 	if (!server) {
@@ -86,16 +129,20 @@ function pushGit() {
 		return;
 	}
 
+	const root = repo.rootUri.fsPath;
+	invalidateDiffCache();
 	const seq = ++gitPushSeq;
-	attachDiffStats(repo.rootUri.fsPath, state)
+	attachDiffStats(root, state)
 		.then((full) => {
 			if (seq === gitPushSeq) {
 				sendGitState(full);
+				startDiffPrefetch(root, full);
 			}
 		})
 		.catch(() => {
 			if (seq === gitPushSeq) {
 				sendGitState(state);
+				startDiffPrefetch(root, state);
 			}
 		});
 }
@@ -116,6 +163,7 @@ async function pushBranches() {
 /** Re-reads the repo, then pushes. Needed after our own writes: the built-in
  *  git extension does not always notice index changes made by another process. */
 async function refreshGit() {
+	invalidateDiffCache();
 	try {
 		await repo?.status?.();
 	} catch {
@@ -126,6 +174,7 @@ async function refreshGit() {
 
 /** The git extension already refreshed when this fires, so just push. */
 function scheduleGit() {
+	invalidateDiffCache();
 	if (gitTimer) {
 		clearTimeout(gitTimer);
 	}
@@ -819,9 +868,9 @@ function handleMessage(message: unknown) {
 		}
 
 		const root = repo.rootUri.fsPath;
-		queueGit(async () => {
+		void (async () => {
 			try {
-				const diff = await readFileDiff(root, relativePath, staged, untracked);
+				const diff = await lookupCachedDiff(root, relativePath, staged, untracked);
 				server?.send({ type: 'git-diff', path: relativePath, staged, text: diff.text, binary: diff.binary });
 			} catch (error) {
 				server?.send({
@@ -831,7 +880,7 @@ function handleMessage(message: unknown) {
 					error: describeError(error, 'could not read diff'),
 				});
 			}
-		});
+		})();
 		return;
 	}
 

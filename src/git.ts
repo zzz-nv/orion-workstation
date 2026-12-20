@@ -230,31 +230,182 @@ export interface FileDiff {
 	binary: boolean;
 }
 
+export interface DiffCache {
+	unstaged: Map<string, FileDiff>;
+	staged: Map<string, FileDiff>;
+}
+
+const MAX_PREFETCH_DIFF_CHARS = 4 * 1024 * 1024;
+
+function isBinaryDiff(text: string): boolean {
+	return /^Binary files .* differ$/m.test(text) || /^GIT binary patch$/m.test(text);
+}
+
+async function readUntrackedFileDiff(root: string, relativePath: string): Promise<FileDiff> {
+	const buffer = await fs.promises.readFile(path.join(root, relativePath));
+	if (buffer.includes(0)) {
+		return { text: '', binary: true };
+	}
+	const content = buffer.toString('utf8');
+	const lines = content.split(/\r?\n/);
+	if (lines.length > 1 && lines[lines.length - 1] === '') {
+		lines.pop();
+	}
+	const body = lines.map((line) => '+' + line).join('\n');
+	return {
+		text: lines.length > 0 ? `@@ -0,0 +1,${lines.length} @@\n${body}` : '',
+		binary: false,
+	};
+}
+
 /** Returns a unified diff for one file: staged, unstaged, or an untracked file. */
 export async function readFileDiff(root: string, relativePath: string, staged: boolean, untracked: boolean): Promise<FileDiff> {
 	if (!staged && untracked) {
-		const buffer = await fs.promises.readFile(path.join(root, relativePath));
-		if (buffer.includes(0)) {
-			return { text: '', binary: true };
-		}
-		const content = buffer.toString('utf8');
-		const lines = content.split(/\r?\n/);
-		if (lines.length > 1 && lines[lines.length - 1] === '') {
-			lines.pop();
-		}
-		const body = lines.map((line) => '+' + line).join('\n');
-		return {
-			text: lines.length > 0 ? `@@ -0,0 +1,${lines.length} @@\n${body}` : '',
-			binary: false,
-		};
+		return readUntrackedFileDiff(root, relativePath);
 	}
 
 	const args = staged
 		? ['diff', '--cached', '--no-color', '--unified=3', '--', relativePath]
 		: ['diff', '--no-color', '--unified=3', '--', relativePath];
 	const text = await gitOut(root, args);
-	const binary = /^Binary files .* differ$/m.test(text) || /^GIT binary patch$/m.test(text);
-	return { text, binary };
+	return { text, binary: isBinaryDiff(text) };
+}
+
+function parseDiffHeaderPath(line: string): string | null {
+	const rest = line.slice('diff --git '.length).trim();
+	const tokens: string[] = [];
+	let i = 0;
+
+	while (i < rest.length && tokens.length < 2) {
+		while (i < rest.length && rest[i] === ' ') {
+			i += 1;
+		}
+		if (i >= rest.length) {
+			break;
+		}
+
+		if (rest[i] === '"') {
+			let j = i + 1;
+			let escaped = false;
+			for (; j < rest.length; j += 1) {
+				if (escaped) {
+					escaped = false;
+					continue;
+				}
+				if (rest[j] === '\\') {
+					escaped = true;
+					continue;
+				}
+				if (rest[j] === '"') {
+					break;
+				}
+			}
+			const raw = rest.slice(i, j + 1);
+			try {
+				tokens.push(JSON.parse(raw));
+			} catch {
+				tokens.push(raw.slice(1, -1));
+			}
+			i = j + 1;
+		} else {
+			let j = rest.indexOf(' ', i);
+			if (j === -1) {
+				j = rest.length;
+			}
+			tokens.push(rest.slice(i, j));
+			i = j + 1;
+		}
+	}
+
+	const second = tokens[1];
+	if (!second) {
+		return null;
+	}
+	// Diff prefixes are usually a/ and b/, but can be mnemonic (i/, w/, ...) or off.
+	return second.length > 2 && second[1] === '/' ? second.slice(2) : second;
+}
+
+function splitDiffByFile(text: string): Map<string, string> {
+	const sections = new Map<string, string>();
+	if (!text) {
+		return sections;
+	}
+
+	let currentPath: string | null = null;
+	let currentLines: string[] = [];
+
+	const flush = () => {
+		if (currentPath) {
+			sections.set(currentPath, currentLines.join('\n'));
+		}
+	};
+
+	for (const line of text.split(/\r?\n/)) {
+		if (line.startsWith('diff --git ')) {
+			flush();
+			currentPath = parseDiffHeaderPath(line);
+			currentLines = [line];
+		} else if (currentPath) {
+			currentLines.push(line);
+		}
+	}
+	flush();
+	return sections;
+}
+
+/** Reads the whole working-tree and index diffs once and splits them per file. */
+export async function prefetchFileDiffs(root: string, state: GitState): Promise<DiffCache> {
+	const cache: DiffCache = { unstaged: new Map(), staged: new Map() };
+	if (state.unstaged.length === 0 && state.staged.length === 0) {
+		return cache;
+	}
+
+	const hasTrackedUnstaged = state.unstaged.some((file) => file.letter !== '?');
+	const [unstagedText, stagedText] = await Promise.all([
+		hasTrackedUnstaged
+			? gitOut(root, ['-c', 'core.quotePath=false', 'diff', '--no-color', '--unified=3', '--no-renames']).catch(() => '')
+			: Promise.resolve(''),
+		state.staged.length > 0
+			? gitOut(root, ['-c', 'core.quotePath=false', 'diff', '--cached', '--no-color', '--unified=3', '--no-renames']).catch(
+					() => ''
+			  )
+			: Promise.resolve(''),
+	]);
+
+	if (unstagedText.length + stagedText.length > MAX_PREFETCH_DIFF_CHARS) {
+		return cache;
+	}
+
+	const unstagedSections = splitDiffByFile(unstagedText);
+	const stagedSections = splitDiffByFile(stagedText);
+
+	await Promise.all(
+		state.unstaged.map(async (file) => {
+			if (file.letter === '?') {
+				try {
+					cache.unstaged.set(file.path, await readUntrackedFileDiff(root, file.path));
+				} catch {
+					// file vanished; on-demand fallback will report it
+				}
+				return;
+			}
+			const section = unstagedSections.get(file.path);
+			if (section !== undefined) {
+				const binary = isBinaryDiff(section);
+				cache.unstaged.set(file.path, { text: binary ? '' : section, binary });
+			}
+		})
+	);
+
+	for (const file of state.staged) {
+		const section = stagedSections.get(file.path);
+		if (section !== undefined) {
+			const binary = isBinaryDiff(section);
+			cache.staged.set(file.path, { text: binary ? '' : section, binary });
+		}
+	}
+
+	return cache;
 }
 
 export interface BranchInfo {
