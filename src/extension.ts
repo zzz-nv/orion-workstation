@@ -2,7 +2,7 @@ import { spawn } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { amendMessage, attachDiffStats, branchUpstream, buildGitState, checkoutBranch, commitChanges, commitCount, commitFileList, createBranch, deleteBranch, deleteRemoteBranch, DiffCache, emptyGitState, fetchRemote, forcePushChanges, getGitApi, GitRepository, hasOriginRemote, listBranches, prefetchFileDiffs, pullFastForward, pushChanges, readFileDiff, readLog, recentCommits, resetTo, revertCommit, shortHead, stageAll, stageFile, unstageAll, unstageFile } from './git';
+import { amendMessage, attachDiffStats, branchUpstream, buildGitState, checkoutBranch, commitChanges, commitCount, commitFileList, createBranch, deleteBranch, deleteRemoteBranch, DiffCache, emptyGitState, fetchRemote, forcePushChanges, getGitApi, GitAPI, GitRepository, hasOriginRemote, listBranches, prefetchFileDiffs, pullFastForward, pushChanges, readFileDiff, readLog, recentCommits, resetTo, revertCommit, shortHead, stageAll, stageFile, unstageAll, unstageFile } from './git';
 import { OrionServer, startServer } from './server';
 import { reapOrphans, writeProcesses } from './reap';
 import { loadServers, saveServers, ServerConfig } from './servers';
@@ -62,10 +62,57 @@ function queueGit(task: () => Promise<void>) {
 	});
 }
 
+let gitApi: GitAPI | undefined;
+
+/** Recovers the repository if the git extension closed and reopened it. */
+function resolveRepo(): GitRepository | undefined {
+	if (repo) {
+		return repo;
+	}
+	const found = gitApi?.repositories[0];
+	if (found) {
+		repo = found;
+		subscribeToRepo();
+	}
+	return repo;
+}
+
+function withTimeout<T>(promise: PromiseLike<T>, ms: number): Promise<T | undefined> {
+	return new Promise((resolve) => {
+		let settled = false;
+		const timer = setTimeout(() => {
+			if (!settled) {
+				settled = true;
+				resolve(undefined);
+			}
+		}, ms);
+		Promise.resolve(promise).then(
+			(value) => {
+				if (!settled) {
+					settled = true;
+					clearTimeout(timer);
+					resolve(value);
+				}
+			},
+			() => {
+				if (!settled) {
+					settled = true;
+					clearTimeout(timer);
+					resolve(undefined);
+				}
+			}
+		);
+	});
+}
+
 let gitPushSeq = 0;
+let branchSwitchRunning = false;
 let diffPrefetchSeq = 0;
 let diffCache: DiffCache | null = null;
 let diffCachePromise: Promise<DiffCache> | null = null;
+const MAX_FILE_OPERATIONS = 150;
+const GIT_STATUS_TIMEOUT_MS = 8000;
+const BRANCH_FINISH_TIMEOUT_MS = 15000;
 
 function invalidateDiffCache() {
 	diffPrefetchSeq += 1;
@@ -76,6 +123,12 @@ function invalidateDiffCache() {
 function startDiffPrefetch(root: string, state: ReturnType<typeof buildGitState>) {
 	const seq = ++diffPrefetchSeq;
 	diffCache = null;
+	// Large change sets (e.g. after a branch switch) fall back to on-demand diffs.
+	if (state.unstaged.length + state.staged.length > MAX_FILE_OPERATIONS) {
+		diffCache = { unstaged: new Map(), staged: new Map() };
+		diffCachePromise = null;
+		return;
+	}
 	const promise = prefetchFileDiffs(root, state).catch((): DiffCache => ({ unstaged: new Map(), staged: new Map() }));
 	diffCachePromise = promise;
 	void promise.then((cache) => {
@@ -119,20 +172,25 @@ function sendGitState(state: ReturnType<typeof buildGitState>) {
 	server.send({ type: 'git', state });
 }
 
-function pushGit() {
+function pushGit(): Promise<void> {
 	if (!server) {
-		return;
+		return Promise.resolve();
 	}
-	const state = repo ? buildGitState(repo) : emptyGitState();
-	if (!repo) {
+	const current = resolveRepo();
+	const state = current ? buildGitState(current) : emptyGitState();
+	if (!current) {
 		sendGitState(state);
-		return;
+		return Promise.resolve();
 	}
 
-	const root = repo.rootUri.fsPath;
+	const root = current.rootUri.fsPath;
 	invalidateDiffCache();
 	const seq = ++gitPushSeq;
-	attachDiffStats(root, state)
+	const stats =
+		state.unstaged.length + state.staged.length > MAX_FILE_OPERATIONS
+			? Promise.resolve(state)
+			: attachDiffStats(root, state);
+	return stats
 		.then((full) => {
 			if (seq === gitPushSeq) {
 				sendGitState(full);
@@ -148,10 +206,12 @@ function pushGit() {
 }
 
 async function pushBranches() {
-	if (!repo) {
+	const current = resolveRepo();
+	if (!current) {
+		server?.send({ type: 'branches', list: [], hasRemote: false });
 		return;
 	}
-	const root = repo.rootUri.fsPath;
+	const root = current.rootUri.fsPath;
 	try {
 		const [list, hasRemote] = await Promise.all([listBranches(root), hasOriginRemote(root)]);
 		server?.send({ type: 'branches', list, hasRemote });
@@ -164,17 +224,20 @@ async function pushBranches() {
  *  git extension does not always notice index changes made by another process. */
 async function refreshGit() {
 	invalidateDiffCache();
-	try {
-		await repo?.status?.();
-	} catch {
-		// ignore, push whatever state we have
+	const current = resolveRepo();
+	const status = current?.status?.();
+	if (status) {
+		await withTimeout(status, GIT_STATUS_TIMEOUT_MS);
 	}
-	pushGit();
+	await pushGit();
 }
 
 /** The git extension already refreshed when this fires, so just push. */
 function scheduleGit() {
 	invalidateDiffCache();
+	if (branchSwitchRunning) {
+		return;
+	}
 	if (gitTimer) {
 		clearTimeout(gitTimer);
 	}
@@ -224,6 +287,7 @@ async function loadGit() {
 	if (!api) {
 		return;
 	}
+	gitApi = api;
 
 	repo = api.repositories[0];
 	api.onDidOpenRepository((opened) => {
@@ -570,6 +634,7 @@ function handleMessage(message: unknown) {
 		pushTheme();
 		pushCwd();
 		pushGit();
+		void pushBranches();
 		pushNotes();
 		pushServers();
 		pushRunState();
@@ -894,7 +959,9 @@ function handleMessage(message: unknown) {
 	}
 
 	if (payload.type === 'git-log') {
-		if (!repo) {
+		const current = resolveRepo();
+		if (!current) {
+			server?.send({ type: 'git-log', commits: [] });
 			return;
 		}
 		const requestedLimit = settings?.get().historyLimit;
@@ -905,7 +972,7 @@ function handleMessage(message: unknown) {
 			requestedLimit <= HISTORY_LIMIT_MAX
 				? requestedLimit
 				: DEFAULT_HISTORY_LIMIT;
-		readLog(repo.rootUri.fsPath, limit)
+		readLog(current.rootUri.fsPath, limit)
 			.then((commits) => server?.send({ type: 'git-log', commits }))
 			.catch((error) => {
 				sendLog('git', describeError(error, 'could not read history'), 'error');
@@ -1168,22 +1235,65 @@ function handleMessage(message: unknown) {
 	}
 
 	if (payload.type === 'checkout') {
-		if (!repo || typeof payload.branch !== 'string') {
+		const branch = typeof payload.branch === 'string' ? payload.branch : '';
+		if (!branch) {
 			return;
 		}
-		const root = repo.rootUri.fsPath;
-		const branch = payload.branch;
+		const current = resolveRepo();
+		if (!current) {
+			server?.send({ type: 'branch-result', action: 'checkout', ok: false, branch, text: 'No repository' });
+			return;
+		}
+		if (branchSwitchRunning) {
+			server?.send({
+				type: 'branch-result',
+				action: 'checkout',
+				ok: false,
+				branch,
+				text: 'Another branch switch is still in progress',
+			});
+			return;
+		}
+		const root = current.rootUri.fsPath;
 		const isRemote = payload.remote === true;
 
+		branchSwitchRunning = true;
+		if (gitTimer) {
+			clearTimeout(gitTimer);
+			gitTimer = undefined;
+		}
+
 		queueGit(async () => {
+			let ok = false;
+			let text = '';
 			try {
 				await checkoutBranch(root, branch, isRemote);
+				ok = true;
+				text = `Switched to "${branch}"`;
 				sendLog('git', `Checked out "${branch}"`, 'ok', false, true);
 			} catch (error) {
-				sendLog('git', describeError(error, 'checkout failed'), 'error');
+				text = describeError(error, 'checkout failed');
+				sendLog('git', text, 'error');
 			}
-			await refreshGit();
-			await pushBranches();
+			// Release the git queue while the slow status refresh runs.
+			void (async () => {
+				try {
+					if (ok) {
+						await withTimeout(
+							(async () => {
+								await refreshGit();
+								await pushBranches();
+							})(),
+							BRANCH_FINISH_TIMEOUT_MS
+						);
+					}
+				} catch {
+					// still clear the loading screen below
+				} finally {
+					branchSwitchRunning = false;
+					server?.send({ type: 'branch-result', action: 'checkout', ok, branch, text });
+				}
+			})();
 		});
 		return;
 	}

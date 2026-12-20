@@ -1114,6 +1114,16 @@ select:focus-visible {
 	background: var(--hover-fill);
 }
 
+.gmore {
+	height: 2.5em;
+	padding: 0 0.85em;
+	display: flex;
+	align-items: center;
+	color: var(--faint);
+	font-size: 0.85em;
+	font-family: var(--mono);
+}
+
 .glist + .glist .glist-head,
 .glist + .glist .gfile {
 	padding-left: 0.5em;
@@ -1794,6 +1804,57 @@ select:focus-visible {
 .modal-backdrop.is-danger .modal-title,
 .modal-backdrop.is-critical .modal-title {
 	color: var(--red);
+}
+
+.switch-overlay {
+	z-index: 140;
+	outline: none;
+}
+
+.switch-card {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 0.75em;
+	max-width: calc(100vw - 4em);
+	text-align: center;
+}
+
+.switch-spinner {
+	width: 1.7em;
+	height: 1.7em;
+	border-radius: 50%;
+	border: 2px solid var(--line-strong);
+	border-top-color: var(--accent);
+	animation: switch-spin 0.8s linear infinite;
+}
+
+@keyframes switch-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+.switch-title {
+	color: var(--text);
+	font-size: 0.98em;
+	font-weight: 600;
+	word-break: break-word;
+}
+
+.switch-overlay.is-error .switch-title {
+	color: var(--red);
+}
+
+.switch-detail {
+	color: var(--dim);
+	font-size: 0.85em;
+	line-height: 1.45;
+	word-break: break-word;
+}
+
+.switch-actions {
+	display: contents;
 }
 
 .modal {

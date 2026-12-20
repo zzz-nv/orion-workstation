@@ -8,12 +8,19 @@ const exec = promisify(execFile);
 
 /** git output is decoded here: the extension host's string decoder is broken
  *  in some VS Code builds, so child_process must never do the decoding. */
-function execGit(cwd: string, args: string[]): Promise<{ stdout: Buffer; stderr: Buffer }> {
+function execGit(cwd: string, args: string[], timeoutMs?: number): Promise<{ stdout: Buffer; stderr: Buffer }> {
 	return new Promise((resolve, reject) => {
 		execFile(
 			'git',
 			args,
-			{ cwd, windowsHide: true, env: gitEnv, encoding: 'buffer', maxBuffer: 16 * 1024 * 1024 },
+			{
+				cwd,
+				windowsHide: true,
+				env: gitEnv,
+				encoding: 'buffer',
+				maxBuffer: 16 * 1024 * 1024,
+				...(timeoutMs ? { timeout: timeoutMs } : {}),
+			},
 			(error, stdout, stderr) => {
 				if (error) {
 					(error as { stderr?: string }).stderr = Buffer.from(stderr ?? '').toString('utf8');
@@ -168,7 +175,7 @@ async function readNumstat(root: string, staged: boolean): Promise<Map<string, D
 	const map = new Map<string, DiffStat>();
 	let text = '';
 	try {
-		text = await gitOut(root, args);
+		text = await gitOut(root, args, 6000);
 	} catch {
 		return map;
 	}
@@ -363,12 +370,14 @@ export async function prefetchFileDiffs(root: string, state: GitState): Promise<
 	const hasTrackedUnstaged = state.unstaged.some((file) => file.letter !== '?');
 	const [unstagedText, stagedText] = await Promise.all([
 		hasTrackedUnstaged
-			? gitOut(root, ['-c', 'core.quotePath=false', 'diff', '--no-color', '--unified=3', '--no-renames']).catch(() => '')
+			? gitOut(root, ['-c', 'core.quotePath=false', 'diff', '--no-color', '--unified=3', '--no-renames'], 10000).catch(() => '')
 			: Promise.resolve(''),
 		state.staged.length > 0
-			? gitOut(root, ['-c', 'core.quotePath=false', 'diff', '--cached', '--no-color', '--unified=3', '--no-renames']).catch(
-					() => ''
-			  )
+			? gitOut(
+					root,
+					['-c', 'core.quotePath=false', 'diff', '--cached', '--no-color', '--unified=3', '--no-renames'],
+					10000
+			  ).catch(() => '')
 			: Promise.resolve(''),
 	]);
 
@@ -415,8 +424,8 @@ export interface BranchInfo {
 	upstream?: string;
 }
 
-async function gitOut(cwd: string, args: string[]): Promise<string> {
-	const { stdout } = await execGit(cwd, args);
+async function gitOut(cwd: string, args: string[], timeoutMs?: number): Promise<string> {
+	const { stdout } = await execGit(cwd, args, timeoutMs);
 	return stdout.toString('utf8');
 }
 
@@ -447,9 +456,9 @@ export async function pullFastForward(root: string): Promise<number> {
 
 export async function listBranches(root: string): Promise<BranchInfo[]> {
 	const [locals, remotes, current] = await Promise.all([
-		gitOut(root, ['for-each-ref', '--format=%(refname:short)\t%(upstream:short)', 'refs/heads']),
-		gitOut(root, ['for-each-ref', '--format=%(refname:short)', 'refs/remotes']),
-		gitOut(root, ['rev-parse', '--abbrev-ref', 'HEAD']).catch(() => ''),
+		gitOut(root, ['for-each-ref', '--format=%(refname:short)\t%(upstream:short)', 'refs/heads'], 5000),
+		gitOut(root, ['for-each-ref', '--format=%(refname:short)', 'refs/remotes'], 5000),
+		gitOut(root, ['rev-parse', '--abbrev-ref', 'HEAD'], 5000).catch(() => ''),
 	]);
 
 	const currentName = current.trim();
@@ -509,7 +518,7 @@ export async function checkoutBranch(root: string, name: string, remote: boolean
 }
 
 export async function hasOriginRemote(root: string): Promise<boolean> {
-	const text = await gitOut(root, ['remote']).catch(() => '');
+	const text = await gitOut(root, ['remote'], 5000).catch(() => '');
 	return text
 		.split(/\r?\n/)
 		.map((line) => line.trim())
@@ -599,7 +608,7 @@ export interface CommitInfo {
 }
 
 export async function readLog(root: string, count: number): Promise<CommitInfo[]> {
-	const { stdout } = await execGit(root, ['log', `-n${Math.max(1, count)}`, '--pretty=%h%x1f%ar%x1f%s']);
+	const { stdout } = await execGit(root, ['log', `-n${Math.max(1, count)}`, '--pretty=%h%x1f%ar%x1f%s'], 8000);
 
 	return stdout
 		.toString('utf8')

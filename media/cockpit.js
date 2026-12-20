@@ -2,7 +2,13 @@ const token = document.querySelector('meta[name="orion-token"]').content;
 
 const events = new EventSource('/events?token=' + encodeURIComponent(token));
 
+let hadConnection = false;
+
 events.onopen = () => {
+	if (hadConnection) {
+		recoverAfterReconnect();
+	}
+	hadConnection = true;
 	send({ type: 'ready' });
 };
 
@@ -125,7 +131,13 @@ function handleMessage(message) {
 		branchBusy = false;
 		const ok = Boolean(message.ok);
 		const text = typeof message.text === 'string' && message.text ? message.text : ok ? 'Done' : 'Branch action failed';
-		if (message.action === 'create') {
+		if (message.action === 'checkout') {
+			if (ok) {
+				endBranchSwitch();
+			} else if (branchSwitchActive) {
+				showBranchSwitchError(typeof message.branch === 'string' ? message.branch : 'branch', text);
+			}
+		} else if (message.action === 'create') {
 			const created = message.created === true;
 			if (ok || created) {
 				hideOverlayElement(branchModal);
@@ -300,8 +312,18 @@ function renderGit(state) {
 el.stageAll.addEventListener('click', () => send({ type: 'stage-all' }));
 el.unstageAll.addEventListener('click', () => send({ type: 'unstage-all' }));
 
+const MAX_RENDERED_FILES = 500;
+
 function renderList(container, files, action, kind) {
-	container.replaceChildren(...files.map((file) => buildRow(file, action, kind)));
+	const shown = files.slice(0, MAX_RENDERED_FILES);
+	const rows = shown.map((file) => buildRow(file, action, kind));
+	if (files.length > shown.length) {
+		const more = document.createElement('div');
+		more.className = 'gmore';
+		more.textContent = `\u2026 ${files.length - shown.length} more files`;
+		rows.push(more);
+	}
+	container.replaceChildren(...rows);
 }
 
 function buildRow(file, action, kind) {
@@ -383,6 +405,113 @@ const branchModalCancel = document.getElementById('branch-modal-cancel');
 const branchModalCreate = document.getElementById('branch-modal-create');
 const branchModalPush = document.getElementById('branch-modal-push');
 
+const switchOverlay = document.getElementById('switch-overlay');
+const switchSpinner = document.getElementById('switch-spinner');
+const switchTitle = document.getElementById('switch-title');
+const switchDetail = document.getElementById('switch-detail');
+const switchClose = document.getElementById('switch-close');
+let branchSwitchActive = false;
+let switchSlowTimer = undefined;
+const SWITCH_SLOW_MS = 12000;
+
+function recoverAfterReconnect() {
+	const wasBusy = branchBusy;
+	branchBusy = false;
+	if (branchSwitchActive || !switchOverlay.hidden) {
+		endBranchSwitch();
+	}
+	if (wasBusy) {
+		updateBranchModalButtons();
+	}
+}
+
+function setBackgroundInert(inert) {
+	for (const child of document.body.children) {
+		if (child !== switchOverlay && child instanceof HTMLElement) {
+			child.inert = inert;
+		}
+	}
+}
+
+function beginBranchSwitch(name) {
+	if (branchBusy || branchSwitchActive) {
+		return false;
+	}
+	branchBusy = true;
+	branchSwitchActive = true;
+	clearTimeout(switchSlowTimer);
+	switchOverlay.classList.remove('is-error');
+	switchSpinner.hidden = false;
+	switchClose.hidden = true;
+	switchTitle.textContent = `Switching to ${name}\u2026`;
+	switchDetail.textContent = '';
+	switchDetail.hidden = true;
+	setBackgroundInert(true);
+	showOverlayElement(switchOverlay);
+	switchOverlay.focus({ preventScroll: true });
+	switchSlowTimer = setTimeout(() => {
+		if (!branchSwitchActive || !switchOverlay.classList.contains('is-visible')) {
+			return;
+		}
+		switchTitle.textContent = `Still switching to ${name}\u2026`;
+		switchDetail.textContent = 'Git is taking longer than expected. Close this to keep using the cockpit while it finishes.';
+		switchDetail.hidden = false;
+		switchClose.hidden = false;
+		switchClose.focus({ preventScroll: true });
+	}, SWITCH_SLOW_MS);
+	return true;
+}
+
+function showBranchSwitchError(name, text) {
+	clearTimeout(switchSlowTimer);
+	switchSlowTimer = undefined;
+	switchOverlay.classList.add('is-error');
+	switchSpinner.hidden = true;
+	switchTitle.textContent = `Could not switch to ${name}`;
+	switchDetail.textContent = text;
+	switchDetail.hidden = false;
+	switchClose.hidden = false;
+	switchClose.focus({ preventScroll: true });
+}
+
+function endBranchSwitch() {
+	branchSwitchActive = false;
+	branchBusy = false;
+	clearTimeout(switchSlowTimer);
+	switchSlowTimer = undefined;
+	if (switchOverlay.contains(document.activeElement)) {
+		document.activeElement.blur();
+	}
+	setBackgroundInert(false);
+	hideOverlayElement(switchOverlay);
+	switchOverlay.classList.remove('is-error');
+}
+
+switchClose.addEventListener('click', endBranchSwitch);
+
+document.addEventListener(
+	'keydown',
+	(event) => {
+		if (!branchSwitchActive) {
+			return;
+		}
+		if (!switchClose.hidden) {
+			if (event.key === 'Escape') {
+				event.preventDefault();
+				event.stopImmediatePropagation();
+				endBranchSwitch();
+				return;
+			}
+			if (event.key === 'Tab' || event.key === 'Enter' || event.key === ' ') {
+				return;
+			}
+		}
+		event.preventDefault();
+		event.stopImmediatePropagation();
+	},
+	true
+);
+
 function renderBranchLoading() {
 	const row = document.createElement('div');
 	row.className = 'branch-row is-loading';
@@ -460,8 +589,14 @@ function renderBranches(list) {
 			row.textContent = branch.name;
 			row.title = branch.name;
 			row.addEventListener('click', () => {
+				if (branchBusy) {
+					return;
+				}
 				setBranchesOpen(false);
 				if (!branch.current) {
+					if (!beginBranchSwitch(branch.name)) {
+						return;
+					}
 					send({ type: 'checkout', branch: branch.name, remote: branch.remote });
 				}
 			});
@@ -627,6 +762,9 @@ function renderBranchManager() {
 			row.title = branch.remote ? `Check out ${branch.name}` : `Switch to ${branch.name}`;
 			row.addEventListener('click', (event) => {
 				if (branchBusy || event.target.closest('button')) {
+					return;
+				}
+				if (!beginBranchSwitch(branch.name)) {
 					return;
 				}
 				send({ type: 'checkout', branch: branch.name, remote: branch.remote });

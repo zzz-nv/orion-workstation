@@ -276,6 +276,17 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 	</div>
 </div>
 
+<div class="modal-backdrop is-form switch-overlay" id="switch-overlay" tabindex="-1" hidden>
+	<div class="switch-card">
+		<div class="switch-spinner" id="switch-spinner" aria-hidden="true"></div>
+		<div class="switch-title" id="switch-title">Switching branch&hellip;</div>
+		<div class="switch-detail" id="switch-detail" hidden></div>
+		<div class="switch-actions">
+			<button class="modal-btn" id="switch-close" type="button" hidden>Close</button>
+		</div>
+	</div>
+</div>
+
 <script src="${options.quillScriptHref}"></script>
 <script src="${options.shimScriptHref}"></script>
 <script src="${options.headlessScriptHref}"></script>
