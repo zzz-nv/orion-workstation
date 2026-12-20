@@ -1334,7 +1334,8 @@ const modalCancel = document.getElementById('modal-cancel');
 const modalExtra = document.getElementById('modal-extra');
 let modalResolve = null;
 
-function confirmAction(text, okLabel, extraLabel) {
+function confirmAction(text, okLabel, extraLabel, severity = 'danger') {
+	modal.className = 'modal-backdrop ' + (severity === 'critical' ? 'is-critical' : 'is-danger');
 	modalText.textContent = text;
 	modalOk.textContent = okLabel;
 	modalExtra.hidden = !extraLabel;
@@ -3192,7 +3193,9 @@ document.getElementById('reset-output').addEventListener('click', async () => {
 
 	const ok = await confirmAction(
 		'Reset the terminal? This stops the command and all servers, then clears the log and the prompt.',
-		'Reset'
+		'Reset',
+		undefined,
+		'critical'
 	);
 	if (!ok) {
 		return;

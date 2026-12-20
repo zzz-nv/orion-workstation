@@ -14,6 +14,10 @@
 	--faint: #565f69;
 	--content-text: #abb2bf;
 
+	/* Derived elevation surfaces from the base and theme content text. */
+	--surface-card: color-mix(in srgb, var(--content-text) 4%, var(--panel));
+	--surface-overlay: color-mix(in srgb, var(--content-text) 6%, var(--panel));
+
 	/* Derived from the base and theme content text. */
 	--line: color-mix(in srgb, var(--content-text) 12%, var(--panel));
 	--line-soft: color-mix(in srgb, var(--content-text) 5%, var(--panel));
@@ -59,7 +63,10 @@
 	--scroll-thumb: rgba(255, 255, 255, 0.12);
 	--scroll-thumb-hover: rgba(255, 255, 255, 0.22);
 	--stripe: rgba(255, 255, 255, 0.09);
-	--scrim: rgba(0, 0, 0, 0.35);
+	--scrim: rgba(0, 0, 0, 0.45);
+	--scrim-form: rgba(0, 0, 0, 0.25);
+	--scrim-danger: rgba(0, 0, 0, 0.25);
+	--scrim-critical: rgba(0, 0, 0, 0.25);
 	--shadow-pop: 0 14px 30px rgba(0, 0, 0, 0.5);
 	--shadow-dialog: 0 24px 60px rgba(0, 0, 0, 0.55);
 	--shadow-inline: 0 8px 18px rgba(0, 0, 0, 0.25);
@@ -846,7 +853,7 @@ select:focus-visible {
 	max-width: 18em;
 	max-height: 11em;
 	overflow-y: auto;
-	background: var(--panel-2);
+	background: var(--surface-overlay);
 	border-radius: var(--radius-pop);
 	box-shadow: var(--shadow-pop);
 	z-index: 30;
@@ -1205,7 +1212,7 @@ select:focus-visible {
 	position: fixed;
 	z-index: 120;
 	min-width: 13em;
-	background: var(--panel);
+	background: var(--surface-overlay);
 	border-radius: var(--radius-pop);
 	padding: 0.25em 0;
 	box-shadow: var(--shadow-pop);
@@ -1253,7 +1260,7 @@ select:focus-visible {
 	max-width: calc(100vw - 4em);
 	height: 34em;
 	max-height: 72vh;
-	background: var(--panel);
+	background: var(--surface-overlay);
 	border-radius: var(--radius-lg);
 	overflow: hidden;
 	box-shadow: var(--shadow-dialog);
@@ -1759,17 +1766,34 @@ select:focus-visible {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	background: transparent;
+	background: var(--scrim-form);
+}
+
+.modal-backdrop.is-danger {
+	background: var(--scrim-danger);
+}
+
+.modal-backdrop.is-critical {
+	background: var(--scrim-critical);
 }
 
 .modal-backdrop[hidden] {
 	display: none;
 }
 
+.modal-backdrop.is-danger .modal-title,
+.modal-backdrop.is-critical .modal-title {
+	color: var(--red);
+}
+
+.modal-backdrop.is-critical .modal {
+	background: color-mix(in srgb, var(--red) 4%, var(--surface-overlay));
+}
+
 .modal {
 	width: 24em;
 	max-width: calc(100vw - 4em);
-	background: var(--panel);
+	background: var(--surface-overlay);
 	border-radius: var(--radius-lg);
 	padding: 1.2em 1.3em 1.1em;
 	box-shadow: var(--shadow-dialog);
@@ -1835,7 +1859,7 @@ select:focus-visible {
 	z-index: 10;
 	max-height: 15em;
 	overflow-y: auto;
-	background: var(--panel);
+	background: var(--surface-overlay);
 	border-radius: var(--radius-pop);
 	box-shadow: var(--shadow-pop);
 	padding: 0.3em 0;

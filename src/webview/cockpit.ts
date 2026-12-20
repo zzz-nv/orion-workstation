@@ -159,7 +159,7 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 
 </div>
 
-<div class="modal-backdrop" id="modal" hidden>
+<div class="modal-backdrop is-danger" id="modal" hidden>
 	<div class="modal">
 		<div class="modal-text" id="modal-text"></div>
 		<div class="modal-actions">
@@ -170,7 +170,7 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 	</div>
 </div>
 
-<div class="modal-backdrop" id="server-dialog" hidden>
+<div class="modal-backdrop is-form" id="server-dialog" hidden>
 	<div class="modal">
 		<div class="modal-title" id="server-dialog-title">New server</div>
 		<label class="field">
@@ -233,7 +233,7 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 
 <div class="context-menu" id="commit-menu" hidden></div>
 
-<div class="modal-backdrop" id="prompt-modal" hidden>
+<div class="modal-backdrop is-form" id="prompt-modal" hidden>
 	<div class="modal">
 		<div class="modal-title" id="prompt-title">Prompt</div>
 		<label class="field">
@@ -249,7 +249,7 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 	</div>
 </div>
 
-<div class="modal-backdrop" id="phrase-modal" hidden>
+<div class="modal-backdrop is-critical" id="phrase-modal" hidden>
 	<div class="modal">
 		<div class="modal-title" id="phrase-title">Discard &amp; push</div>
 		<div class="modal-text" id="phrase-text"></div>
@@ -265,7 +265,7 @@ export function getCockpitHtml(options: CockpitHtmlOptions): string {
 	</div>
 </div>
 
-<div class="modal-backdrop" id="branch-modal" hidden>
+<div class="modal-backdrop is-form" id="branch-modal" hidden>
 	<div class="modal">
 		<div class="modal-title">New branch</div>
 		<label class="field">
