@@ -18,6 +18,39 @@ function send(message) {
 	});
 }
 
+const overlayHideTimers = new WeakMap();
+const OVERLAY_FADE_MS = 150;
+
+function showOverlayElement(el) {
+	const pending = overlayHideTimers.get(el);
+	if (pending) {
+		clearTimeout(pending);
+		overlayHideTimers.delete(el);
+	}
+	if (el.hidden) {
+		el.hidden = false;
+		el.classList.remove('is-visible');
+		void el.offsetWidth;
+	}
+	requestAnimationFrame(() => el.classList.add('is-visible'));
+}
+
+function hideOverlayElement(el) {
+	if (el.hidden) {
+		return;
+	}
+	el.classList.remove('is-visible');
+	const pending = overlayHideTimers.get(el);
+	if (pending) {
+		clearTimeout(pending);
+	}
+	const timer = setTimeout(() => {
+		el.hidden = true;
+		overlayHideTimers.delete(el);
+	}, OVERLAY_FADE_MS);
+	overlayHideTimers.set(el, timer);
+}
+
 /* ---------- theme ---------- */
 
 const THEME_PROPS = ['--bg', '--content-text'];
@@ -95,7 +128,7 @@ function handleMessage(message) {
 		if (message.action === 'create') {
 			const created = message.created === true;
 			if (ok || created) {
-				branchModal.hidden = true;
+				hideOverlayElement(branchModal);
 				branchModalInput.value = '';
 			} else if (!branchModal.hidden) {
 				branchModalError.textContent = text;
@@ -454,7 +487,7 @@ function openBranchModal() {
 	branchModalError.textContent = '';
 	branchModalPush.hidden = !branchHasRemote;
 	updateBranchModalButtons();
-	branchModal.hidden = false;
+	showOverlayElement(branchModal);
 	branchModalInput.focus();
 }
 
@@ -462,7 +495,7 @@ function closeBranchModal() {
 	if (branchBusy) {
 		return;
 	}
-	branchModal.hidden = true;
+	hideOverlayElement(branchModal);
 	branchModalError.textContent = '';
 	branchModalInput.value = '';
 }
@@ -1340,14 +1373,14 @@ function confirmAction(text, okLabel, extraLabel, severity = 'danger') {
 	modalOk.textContent = okLabel;
 	modalExtra.hidden = !extraLabel;
 	modalExtra.textContent = extraLabel || '';
-	modal.hidden = false;
+	showOverlayElement(modal);
 	return new Promise((resolve) => {
 		modalResolve = resolve;
 	});
 }
 
 function closeModal(result) {
-	modal.hidden = true;
+	hideOverlayElement(modal);
 	const resolve = modalResolve;
 	modalResolve = null;
 	if (resolve) {
@@ -1387,7 +1420,7 @@ function typeConfirm(text, okLabel, expected = 'confirm', title = 'Discard & pus
 	phraseOk.textContent = okLabel;
 	phraseInput.value = '';
 	phraseOk.disabled = true;
-	phraseModal.hidden = false;
+	showOverlayElement(phraseModal);
 	phraseInput.focus();
 
 	return new Promise((resolve) => {
@@ -1396,7 +1429,7 @@ function typeConfirm(text, okLabel, expected = 'confirm', title = 'Discard & pus
 }
 
 function closePhrase(result) {
-	phraseModal.hidden = true;
+	hideOverlayElement(phraseModal);
 	const resolve = phraseResolve;
 	phraseResolve = null;
 	if (resolve) {
@@ -1626,12 +1659,12 @@ function openServerDialog(entry) {
 	setCommandLabel();
 
 	closeCommandPop();
-	serverDialog.hidden = false;
+	showOverlayElement(serverDialog);
 	serverNameInput.focus();
 }
 
 function closeServerDialog() {
-	serverDialog.hidden = true;
+	hideOverlayElement(serverDialog);
 	editingServerId = '';
 	closeCommandPop();
 }
@@ -1991,7 +2024,7 @@ let historyCommits = [];
 let promptResolve = null;
 
 function closeHistory() {
-	historyOverlay.hidden = true;
+	hideOverlayElement(historyOverlay);
 	commitMenu.hidden = true;
 }
 
@@ -2001,7 +2034,7 @@ function promptAction(title, initial, okLabel, extraLabel) {
 	promptSave.textContent = okLabel;
 	promptExtra.hidden = !extraLabel;
 	promptExtra.textContent = extraLabel || '';
-	promptModal.hidden = false;
+	showOverlayElement(promptModal);
 	promptInput.focus();
 	promptInput.select();
 
@@ -2011,7 +2044,7 @@ function promptAction(title, initial, okLabel, extraLabel) {
 }
 
 function closePrompt(value) {
-	promptModal.hidden = true;
+	hideOverlayElement(promptModal);
 	const resolve = promptResolve;
 	promptResolve = null;
 	if (resolve) {
@@ -2166,7 +2199,7 @@ function renderHistory() {
 historySearch.addEventListener('input', renderHistory);
 
 historyBtn.addEventListener('click', () => {
-	historyOverlay.hidden = false;
+	showOverlayElement(historyOverlay);
 	historySearch.value = '';
 	historySearch.focus();
 	send({ type: 'git-log' });
@@ -2495,7 +2528,7 @@ for (const tab of settingsTabs) {
 }
 
 function openSettings() {
-	settingsOverlay.hidden = false;
+	showOverlayElement(settingsOverlay);
 	renderSettingsSection();
 	if (settingsSection === 'git') {
 		send({ type: 'branches' });
@@ -2503,7 +2536,7 @@ function openSettings() {
 }
 
 function closeSettings() {
-	settingsOverlay.hidden = true;
+	hideOverlayElement(settingsOverlay);
 }
 
 settingsClose.addEventListener('click', closeSettings);

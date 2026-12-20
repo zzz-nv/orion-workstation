@@ -1247,6 +1247,12 @@ select:focus-visible {
 	align-items: center;
 	justify-content: center;
 	background: var(--scrim);
+	opacity: 0;
+	transition: opacity 150ms ease;
+}
+
+.overlay.is-visible {
+	opacity: 1;
 }
 
 .overlay[hidden] {
@@ -1767,6 +1773,12 @@ select:focus-visible {
 	align-items: center;
 	justify-content: center;
 	background: var(--scrim-form);
+	opacity: 0;
+	transition: opacity 150ms ease;
+}
+
+.modal-backdrop.is-visible {
+	opacity: 1;
 }
 
 .modal-backdrop.is-danger {
