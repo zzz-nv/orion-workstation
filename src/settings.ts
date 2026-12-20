@@ -67,7 +67,7 @@ export const SETTINGS_SCHEMA: SettingDef[] = [
 		section: 'cockpit',
 		group: 'General',
 		label: 'Follow VS Code theme',
-		description: 'Uses the VS Code theme background and content text colour. Panel chrome, accents, buttons and fonts stay Orion\u2019s.',
+		description: 'Uses the VS Code theme background and content text colour. Panel chrome, accents, buttons and fonts stay Orion\u2019s',
 		type: 'toggle',
 		storage: 'config',
 	},
@@ -98,6 +98,39 @@ export const SETTINGS_SCHEMA: SettingDef[] = [
 		min: HISTORY_LIMIT_MIN,
 		max: HISTORY_LIMIT_MAX,
 	},
+	{
+		key: 'noteSize',
+		section: 'notes',
+		group: 'Typing defaults',
+		label: 'Default text size',
+		description: 'The size new typing starts in',
+		type: 'choice',
+		storage: 'store',
+		options: [
+			{ value: '1em', label: 'Normal' },
+			{ value: '0.85em', label: 'Small' },
+			{ value: '1.15em', label: 'Large' },
+			{ value: '1.35em', label: 'Larger' },
+			{ value: '1.6em', label: 'Huge' },
+			{ value: '2em', label: 'Massive' },
+		],
+	},
+	{
+		key: 'noteColor',
+		section: 'notes',
+		group: 'Typing defaults',
+		label: 'Default text colour',
+		description: 'The colour new typing starts in',
+		type: 'choice',
+		storage: 'store',
+		options: [
+			{ value: '#7aa2f7', label: 'Blue' },
+			{ value: '#6fbf73', label: 'Green' },
+			{ value: '#ccd3dd', label: 'White' },
+			{ value: '#d9a45b', label: 'Amber' },
+			{ value: '#e06c75', label: 'Red' },
+		],
+	},
 ];
 
 /**
@@ -107,11 +140,15 @@ export const SETTINGS_SCHEMA: SettingDef[] = [
 export interface Settings {
 	autoPush: boolean;
 	historyLimit: number;
+	noteSize: string;
+	noteColor: string;
 }
 
 const DEFAULTS: Settings = {
 	autoPush: false,
 	historyLimit: DEFAULT_HISTORY_LIMIT,
+	noteSize: '1em',
+	noteColor: '#ccd3dd',
 };
 
 const STORAGE_KEY = 'orion.settings';

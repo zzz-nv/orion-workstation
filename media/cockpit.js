@@ -149,6 +149,7 @@ function handleMessage(message) {
 		updateCommitButton();
 		syncUiScale(settingsState.uiScale);
 		applyLayout(settingsState.layout);
+		syncNoteDefaultsFromSettings();
 		if (!settingsOverlay.hidden) {
 			syncSettingsSection();
 		}
@@ -1005,8 +1006,28 @@ const quill = QuillCtor
 let currentNote = '';
 let saveTimer = undefined;
 let loadingNote = false;
-let armedSize = '1em';
+const NOTE_SIZES = ['0.85em', '1em', '1.15em', '1.35em', '1.6em', '2em'];
+const NOTE_DEFAULT_SIZE = '1em';
+const NOTE_COLORS = ['#ccd3dd', '#7aa2f7', '#6fbf73', '#d9a45b', '#e06c75'];
+const NOTE_DEFAULT_COLOR = '#ccd3dd';
+let armedSize = NOTE_DEFAULT_SIZE;
 let armedColor = null;
+let appliedNoteSize = NOTE_DEFAULT_SIZE;
+let appliedNoteColor = NOTE_DEFAULT_COLOR;
+
+/** Applies changed default size/colour from settings to the armed typing format. */
+function syncNoteDefaultsFromSettings() {
+	const size = NOTE_SIZES.includes(settingsState.noteSize) ? settingsState.noteSize : NOTE_DEFAULT_SIZE;
+	const color = NOTE_COLORS.includes(settingsState.noteColor) ? settingsState.noteColor : NOTE_DEFAULT_COLOR;
+	if (size === appliedNoteSize && color === appliedNoteColor) {
+		return;
+	}
+	appliedNoteSize = size;
+	appliedNoteColor = color;
+	armedSize = size;
+	armedColor = color === NOTE_DEFAULT_COLOR ? null : color;
+	updateToolState();
+}
 
 function isHtmlNote(name) {
 	return /\.html$/i.test(name);
