@@ -14,6 +14,9 @@ export const LAYOUTS = [
 	'servers-git-notes',
 ];
 export const DEFAULT_LAYOUT = 'notes-git-servers';
+export const HISTORY_LIMIT_MIN = 25;
+export const HISTORY_LIMIT_MAX = 1000;
+export const DEFAULT_HISTORY_LIMIT = 100;
 const PANEL_NAMES: Record<string, string> = { notes: 'Notes', git: 'Git', servers: 'Servers' };
 const layoutLabel = (value: string) =>
 	value
@@ -35,6 +38,8 @@ export interface SettingDef {
 	type: 'toggle' | 'choice' | 'layout' | 'branches' | 'number' | 'text';
 	storage: 'config' | 'store' | 'none';
 	options?: SettingOption[];
+	min?: number;
+	max?: number;
 }
 
 /** Every cockpit setting is declared here; the page renders controls from this. */
@@ -78,9 +83,20 @@ export const SETTINGS_SCHEMA: SettingDef[] = [
 		section: 'git',
 		group: 'Commit',
 		label: 'Auto push after commit',
-		description: 'Push automatically after every commit.',
+		description: 'Push automatically after every commit',
 		type: 'toggle',
 		storage: 'store',
+	},
+	{
+		key: 'historyLimit',
+		section: 'git',
+		group: 'History',
+		label: 'History limit',
+		description: `How many commits the history view loads`,
+		type: 'number',
+		storage: 'store',
+		min: HISTORY_LIMIT_MIN,
+		max: HISTORY_LIMIT_MAX,
 	},
 ];
 
@@ -90,10 +106,12 @@ export const SETTINGS_SCHEMA: SettingDef[] = [
  */
 export interface Settings {
 	autoPush: boolean;
+	historyLimit: number;
 }
 
 const DEFAULTS: Settings = {
 	autoPush: false,
+	historyLimit: DEFAULT_HISTORY_LIMIT,
 };
 
 const STORAGE_KEY = 'orion.settings';

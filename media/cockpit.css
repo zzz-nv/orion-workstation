@@ -514,6 +514,7 @@ select:focus-visible {
 
 /* Inputs and boxed fields. */
 .field input,
+.number-input,
 .server-custom,
 .command-btn {
 	height: var(--control-h);
@@ -529,6 +530,7 @@ select:focus-visible {
 }
 
 .field input:focus,
+.number-input:focus,
 .server-custom:focus {
 	border-color: var(--line-focus);
 }
@@ -1441,6 +1443,16 @@ select:focus-visible {
 
 .setting-row.is-inline .setting-control {
 	width: auto;
+}
+
+.number-control {
+	display: flex;
+	align-items: center;
+}
+
+.number-input {
+	flex: 0 0 auto;
+	width: 7em;
 }
 
 /* ---------- branch manager (Settings -> Git) ---------- */

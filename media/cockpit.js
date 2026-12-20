@@ -2340,6 +2340,13 @@ function syncSettingsSection() {
 		const active = String(settingsState[card.dataset.key] ?? '') === card.dataset.value;
 		setLayoutCardActive(card, active);
 	}
+
+	for (const input of settingsContent.querySelectorAll('.number-input[data-key]')) {
+		const value = settingsState[input.dataset.key];
+		if (value !== undefined && document.activeElement !== input && input.value !== String(value)) {
+			input.value = String(value);
+		}
+	}
 }
 
 function renderSettingControl(def) {
@@ -2413,6 +2420,49 @@ function renderSettingControl(def) {
 		return grid;
 	}
 
+	if (def.type === 'number') {
+		const wrap = document.createElement('div');
+		wrap.className = 'number-control';
+		const input = document.createElement('input');
+		input.type = 'number';
+		input.className = 'number-input';
+		input.dataset.key = def.key;
+		input.step = '1';
+		if (def.min !== undefined) {
+			input.min = String(def.min);
+		}
+		if (def.max !== undefined) {
+			input.max = String(def.max);
+		}
+		input.value = String(settingsState[def.key] ?? '');
+		input.addEventListener('change', () => {
+			let value = Math.round(Number(input.value));
+			if (!Number.isFinite(value)) {
+				value = Number(settingsState[def.key] ?? def.min ?? 0);
+			}
+			if (def.min !== undefined) {
+				value = Math.max(def.min, value);
+			}
+			if (def.max !== undefined) {
+				value = Math.min(def.max, value);
+			}
+			input.value = String(value);
+			if (value === settingsState[def.key]) {
+				return;
+			}
+			settingsState[def.key] = value;
+			send({ type: 'set-setting', key: def.key, value });
+		});
+		input.addEventListener('keydown', (event) => {
+			if (event.key === 'Enter') {
+				event.preventDefault();
+				input.blur();
+			}
+		});
+		wrap.append(input);
+		return wrap;
+	}
+
 	if (def.type === 'branches') {
 		return renderBranchManager();
 	}
@@ -2474,7 +2524,7 @@ function renderSettingsSection() {
 
 			const row = document.createElement('div');
 			row.className =
-				'setting-row' + (def.type === 'toggle' ? ' is-inline' : '') + (def.type === 'branches' ? ' is-branches' : '');
+				'setting-row' + (def.type === 'toggle' || def.type === 'number' ? ' is-inline' : '') + (def.type === 'branches' ? ' is-branches' : '');
 
 			const text = document.createElement('div');
 			text.className = 'setting-text';

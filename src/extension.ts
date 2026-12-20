@@ -7,7 +7,7 @@ import { OrionServer, startServer } from './server';
 import { reapOrphans, writeProcesses } from './reap';
 import { loadServers, saveServers, ServerConfig } from './servers';
 import { createNote, deleteNote, ensureExcluded, listNotes, readNote, renameNote, writeNote } from './notes';
-import { DEFAULT_LAYOUT, DEFAULT_UI_SCALE, LAYOUTS, SETTINGS_SCHEMA, SettingDef, SettingsStore, UI_SCALES } from './settings';
+import { DEFAULT_HISTORY_LIMIT, DEFAULT_LAYOUT, DEFAULT_UI_SCALE, HISTORY_LIMIT_MAX, HISTORY_LIMIT_MIN, LAYOUTS, SETTINGS_SCHEMA, SettingDef, SettingsStore, UI_SCALES } from './settings';
 import { PtySession, startPty } from './pty';
 import { resolveThemePalette } from './theme';
 
@@ -299,7 +299,16 @@ function validSettingValue(def: SettingDef, value: unknown): boolean {
 		return Boolean(def.options?.some((option) => option.value === value));
 	}
 	if (def.type === 'number') {
-		return typeof value === 'number' && Number.isFinite(value);
+		if (typeof value !== 'number' || !Number.isInteger(value)) {
+			return false;
+		}
+		if (def.min !== undefined && value < def.min) {
+			return false;
+		}
+		if (def.max !== undefined && value > def.max) {
+			return false;
+		}
+		return true;
 	}
 	if (def.type === 'text') {
 		return typeof value === 'string';
@@ -805,11 +814,11 @@ function handleMessage(message: unknown) {
 
 	if (payload.type === 'set-setting' && typeof payload.key === 'string') {
 		const def = SETTINGS_SCHEMA.find((entry) => entry.key === payload.key);
+		if (!def || !validSettingValue(def, payload.value)) {
+			return;
+		}
 
-		if (def?.storage === 'config') {
-			if (!validSettingValue(def, payload.value)) {
-				return;
-			}
+		if (def.storage === 'config') {
 			void Promise.resolve(
 				vscode.workspace.getConfiguration('orion').update(def.key, payload.value, vscode.ConfigurationTarget.Global)
 			).catch((error) => {
@@ -888,7 +897,15 @@ function handleMessage(message: unknown) {
 		if (!repo) {
 			return;
 		}
-		readLog(repo.rootUri.fsPath, 100)
+		const requestedLimit = settings?.get().historyLimit;
+		const limit =
+			typeof requestedLimit === 'number' &&
+			Number.isInteger(requestedLimit) &&
+			requestedLimit >= HISTORY_LIMIT_MIN &&
+			requestedLimit <= HISTORY_LIMIT_MAX
+				? requestedLimit
+				: DEFAULT_HISTORY_LIMIT;
+		readLog(repo.rootUri.fsPath, limit)
 			.then((commits) => server?.send({ type: 'git-log', commits }))
 			.catch((error) => {
 				sendLog('git', describeError(error, 'could not read history'), 'error');
