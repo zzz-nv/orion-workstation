@@ -173,11 +173,17 @@ function handleMessage(message) {
 	} else if (message.type === 'note') {
 		showNote(message.name, message.text);
 	} else if (message.type === 'note-renamed') {
+		if (noteHistories.has(message.from)) {
+			const saved = noteHistories.get(message.from);
+			noteHistories.delete(message.from);
+			noteHistories.set(message.name, saved);
+		}
 		if (currentNote === message.from) {
 			currentNote = message.name;
 			markActiveNote();
 		}
 	} else if (message.type === 'note-deleted') {
+		noteHistories.delete(message.name);
 		if (currentNote === message.name) {
 			clearEditor(false);
 			deferEmptyState();
@@ -1067,6 +1073,42 @@ function startRename(row, note) {
 }
 
 const scrollPositions = new Map();
+const NOTE_HISTORY_LIMIT = 5;
+const noteHistories = new Map();
+
+/** Save the active Quill undo/redo stack before leaving a note. Kept in memory
+ *  only, newest 5 notes (LRU), never persisted. */
+function saveNoteHistory(name) {
+	if (!quill || !quill.history || !name) {
+		return;
+	}
+	const state = {
+		undo: quill.history.stack.undo,
+		redo: quill.history.stack.redo,
+	};
+	noteHistories.delete(name);
+	noteHistories.set(name, state);
+	while (noteHistories.size > NOTE_HISTORY_LIMIT) {
+		noteHistories.delete(noteHistories.keys().next().value);
+	}
+}
+
+function restoreNoteHistory(name) {
+	if (!quill || !quill.history) {
+		return;
+	}
+	const history = quill.history;
+	history.stack = { undo: [], redo: [] };
+	history.currentRange = null;
+	history.lastRecorded = 0;
+	const state = noteHistories.get(name);
+	if (state) {
+		noteHistories.delete(name);
+		noteHistories.set(name, state);
+		history.stack.undo = state.undo;
+		history.stack.redo = state.redo;
+	}
+}
 
 function openNote(name) {
 	if (name === currentNote) {
@@ -1080,6 +1122,12 @@ function openNote(name) {
 }
 
 function showNote(name, text) {
+	if (quill) {
+		if (currentNote && currentNote !== name) {
+			saveNoteHistory(currentNote);
+		}
+		quill.history.clear();
+	}
 	currentNote = name;
 	loadingNote = true;
 
@@ -1092,6 +1140,7 @@ function showNote(name, text) {
 		} else {
 			quill.setText(text || '');
 		}
+		restoreNoteHistory(name);
 	} else {
 		noteText.textContent = text || '';
 	}
@@ -1116,6 +1165,7 @@ function clearEditor(showEmpty = true) {
 	currentNote = '';
 	if (quill) {
 		quill.setContents([]);
+		quill.history.clear();
 	} else {
 		noteText.textContent = '';
 	}
