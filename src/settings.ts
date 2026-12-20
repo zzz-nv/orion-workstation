@@ -73,6 +73,15 @@ export const SETTINGS_SCHEMA: SettingDef[] = [
 		type: 'branches',
 		storage: 'none',
 	},
+	{
+		key: 'autoPush',
+		section: 'git',
+		group: 'Commit',
+		label: 'Auto push after commit',
+		description: 'Push automatically after every commit.',
+		type: 'toggle',
+		storage: 'store',
+	},
 ];
 
 /**

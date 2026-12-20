@@ -1194,20 +1194,6 @@ select:focus-visible {
 	color: var(--faint);
 }
 
-.auto-push {
-	flex: 0 0 auto;
-	display: flex;
-	align-items: center;
-	gap: 0.5em;
-	margin-left: 0.6em;
-}
-
-.auto-push-label {
-	font-size: 0.85em;
-	color: var(--text);
-	white-space: nowrap;
-}
-
 .context-menu {
 	position: fixed;
 	z-index: 120;

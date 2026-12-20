@@ -146,7 +146,7 @@ function handleMessage(message) {
 			settingsSchema = message.schema;
 		}
 		pushAfterCommit = Boolean(settingsState.autoPush);
-		renderPushToggle();
+		updateCommitButton();
 		syncUiScale(settingsState.uiScale);
 		applyLayout(settingsState.layout);
 		if (!settingsOverlay.hidden) {
@@ -1898,7 +1898,6 @@ cmdField.addEventListener('keydown', (event) => {	if (running) {
 const commitInput = document.getElementById('commit-msg');
 const commitButton = document.getElementById('commit-btn');
 const pushButton = document.getElementById('push-btn');
-const pushToggle = document.getElementById('push-toggle');
 const pullButton = document.getElementById('pull-btn');
 let committing = false;
 let pushing = false;
@@ -1920,12 +1919,6 @@ function updateCommitButton() {
 			: 'Commit';
 }
 
-function renderPushToggle() {
-	pushToggle.classList.toggle('is-on', pushAfterCommit);
-	pushToggle.setAttribute('aria-checked', pushAfterCommit ? 'true' : 'false');
-	updateCommitButton();
-}
-
 function submitCommit() {
 	const message = commitInput.value.trim();
 	if (!message || stagedCount === 0 || committing) {
@@ -1945,12 +1938,6 @@ commitInput.addEventListener('keydown', (event) => {
 	}
 });
 commitButton.addEventListener('click', submitCommit);
-
-pushToggle.addEventListener('click', () => {
-	pushAfterCommit = !pushAfterCommit;
-	renderPushToggle();
-	send({ type: 'set-setting', key: 'autoPush', value: pushAfterCommit });
-});
 
 function updatePullButton() {
 	pullButton.disabled = pulling || !hasUpstream || committing || pushing || commitPushing || amending || reverting;
@@ -3242,6 +3229,6 @@ document.getElementById('reset-output').addEventListener('click', async () => {
 	send({ type: 'reset-terminal' });
 });
 
-renderPushToggle();
+updateCommitButton();
 
 updateFakeCaret();
