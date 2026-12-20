@@ -2361,11 +2361,8 @@ historyBtn.addEventListener('click', () => {
 	showOverlayElement(historyOverlay);
 	historyCommits = [];
 	historySearch.value = '';
+	historyList.replaceChildren();
 	historyList.scrollTop = 0;
-	const loading = document.createElement('div');
-	loading.className = 'history-loading';
-	loading.textContent = 'Loading\u2026';
-	historyList.replaceChildren(loading);
 	historySearch.focus();
 	send({ type: 'git-log' });
 });

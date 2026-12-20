@@ -1298,12 +1298,6 @@ select:focus-visible {
 	padding: 0.3em 0;
 }
 
-.history-loading {
-	padding: 1.6em 1.4em;
-	color: var(--dim);
-	font-size: 0.9em;
-}
-
 /* ---------- settings ---------- */
 
 .settings {
