@@ -847,7 +847,6 @@ select:focus-visible {
 	max-height: 11em;
 	overflow-y: auto;
 	background: var(--panel-2);
-	border: 1px solid var(--line);
 	border-radius: var(--radius-pop);
 	box-shadow: var(--shadow-pop);
 	z-index: 30;
@@ -1207,7 +1206,6 @@ select:focus-visible {
 	z-index: 120;
 	min-width: 13em;
 	background: var(--panel);
-	border: 1px solid var(--line);
 	border-radius: var(--radius-pop);
 	padding: 0.25em 0;
 	box-shadow: var(--shadow-pop);
@@ -1256,7 +1254,6 @@ select:focus-visible {
 	height: 34em;
 	max-height: 72vh;
 	background: var(--panel);
-	border: 1px solid var(--line);
 	border-radius: var(--radius-lg);
 	overflow: hidden;
 	box-shadow: var(--shadow-dialog);
@@ -1300,7 +1297,6 @@ select:focus-visible {
 	height: 51em;
 	max-height: 94vh;
 	background: var(--panel);
-	border: 1px solid var(--line);
 	border-radius: var(--radius-xl);
 	overflow: hidden;
 	box-shadow: var(--shadow-dialog);
@@ -1774,7 +1770,6 @@ select:focus-visible {
 	width: 24em;
 	max-width: calc(100vw - 4em);
 	background: var(--panel);
-	border: 1px solid var(--line);
 	border-radius: var(--radius-lg);
 	padding: 1.2em 1.3em 1.1em;
 	box-shadow: var(--shadow-dialog);
@@ -1841,7 +1836,6 @@ select:focus-visible {
 	max-height: 15em;
 	overflow-y: auto;
 	background: var(--panel);
-	border: 1px solid var(--line);
 	border-radius: var(--radius-pop);
 	box-shadow: var(--shadow-pop);
 	padding: 0.3em 0;
