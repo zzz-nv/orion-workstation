@@ -3109,16 +3109,25 @@ copyButton.addEventListener('click', () => {
 	}, 900);
 });
 
-/* Ctrl+C copies a text selection; the strip keeps its cancel binding. */
+/* Ctrl+C inside the console output copies a text selection; the strip keeps
+ * its cancel binding. Everywhere else (notes etc.) native/Quill copy handles
+ * the selection so rich formatting is preserved. */
 document.addEventListener('keydown', (event) => {
 	if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'c' || document.activeElement === cmdField) {
 		return;
 	}
 
-	const selection = window.getSelection()?.toString() ?? '';
-	if (selection) {
+	const selection = window.getSelection();
+	const anchor = selection?.anchorNode;
+	const anchorElement = anchor && anchor.nodeType === Node.TEXT_NODE ? anchor.parentElement : anchor;
+	if (!selection || !anchorElement || !outBody.contains(anchorElement)) {
+		return;
+	}
+
+	const text = selection.toString();
+	if (text) {
 		event.preventDefault();
-		void navigator.clipboard.writeText(selection);
+		void navigator.clipboard.writeText(text);
 	}
 });
 
