@@ -27,6 +27,10 @@ function send(message) {
 const overlayHideTimers = new WeakMap();
 const OVERLAY_FADE_MS = 150;
 
+/* Scroll rule: anything opened starts at the top; scroll is not remembered
+ * between opens. Exceptions: Notes keep per-note scroll, Console follows output,
+ * and the Git changed-files lists keep scroll on updates (reset on branch change). */
+
 function showOverlayElement(el) {
 	const pending = overlayHideTimers.get(el);
 	if (pending) {
@@ -281,8 +285,10 @@ function renderGit(state) {
 	el.branch.textContent = state.branch || 'no repo';
 	el.track.hidden = !state.branch;
 
+	const branchChanged = Boolean(state.branch) && state.branch !== lastBranchName;
+
 	// The branch list only changes when the branch does, so refresh it then.
-	if (state.branch && state.branch !== lastBranchName) {
+	if (branchChanged) {
 		lastBranchName = state.branch;
 		send({ type: 'branches' });
 	}
@@ -299,6 +305,12 @@ function renderGit(state) {
 	}
 	renderList(el.unstaged, state.unstaged, '+', 'stage');
 	renderList(el.staged, state.staged, '\u2212', 'unstage');
+	if (branchChanged) {
+		// Exception: the changed-files lists keep their scroll on normal updates,
+		// but start at the top after switching branches.
+		el.unstaged.scrollTop = 0;
+		el.staged.scrollTop = 0;
+	}
 
 	stagedCount = state.staged.length;
 	aheadCount = state.ahead;
@@ -543,6 +555,7 @@ function setBranchesOpen(open) {
 		} else {
 			renderBranchLoading();
 		}
+		branchList.scrollTop = 0;
 		positionBranchPop();
 		send({ type: 'branches' });
 	}
@@ -2346,7 +2359,13 @@ historySearch.addEventListener('input', renderHistory);
 
 historyBtn.addEventListener('click', () => {
 	showOverlayElement(historyOverlay);
+	historyCommits = [];
 	historySearch.value = '';
+	historyList.scrollTop = 0;
+	const loading = document.createElement('div');
+	loading.className = 'history-loading';
+	loading.textContent = 'Loading\u2026';
+	historyList.replaceChildren(loading);
 	historySearch.focus();
 	send({ type: 'git-log' });
 });
@@ -2717,6 +2736,7 @@ for (const tab of settingsTabs) {
 	tab.addEventListener('click', () => {
 		settingsSection = tab.dataset.section;
 		renderSettingsSection();
+		settingsContent.scrollTop = 0;
 		if (settingsSection === 'git') {
 			send({ type: 'branches' });
 		}
@@ -2724,11 +2744,10 @@ for (const tab of settingsTabs) {
 }
 
 function openSettings() {
+	settingsSection = 'cockpit';
 	showOverlayElement(settingsOverlay);
 	renderSettingsSection();
-	if (settingsSection === 'git') {
-		send({ type: 'branches' });
-	}
+	settingsContent.scrollTop = 0;
 }
 
 function closeSettings() {
