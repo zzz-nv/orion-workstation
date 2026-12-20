@@ -1786,10 +1786,6 @@ select:focus-visible {
 	color: var(--red);
 }
 
-.modal-backdrop.is-critical .modal {
-	background: color-mix(in srgb, var(--red) 4%, var(--surface-overlay));
-}
-
 .modal {
 	width: 24em;
 	max-width: calc(100vw - 4em);
