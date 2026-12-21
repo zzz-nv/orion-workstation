@@ -2,7 +2,7 @@
   "name": "orion-workstation",
   "displayName": "Orion",
   "description": "The Developer Cockpit.",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "publisher": "zzz-nv",
   "license": "MIT",
   "icon": "media/icon.png",
