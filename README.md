@@ -2,14 +2,10 @@
   <img src="media/readme-icon.png" width="96" alt="Orion" />
 </p>
 
-<p align="center" style="font-size: 2em; font-weight: 700; margin: 0;">Orion</p>
-
-<br /><br /><br />
-
-
-
+<h3 align="center">Orion</h3>
 <p align="center" style="font-size: 1.15em;">Orion is a dedicated control window that keeps project actions out of your editor.</p>
 
+<br /><br /><br />
 <p><img src="docs/screenshots/overview.png" alt="Orion overview" /></p>
 
 <br /><br />
