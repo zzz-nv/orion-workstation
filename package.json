@@ -1,7 +1,7 @@
 {
   "name": "orion-workstation",
   "displayName": "orion workstation",
-  "description": "The Developer Cockpit.",
+  "description": "Orion is a dedicated control window that keeps project actions out of your editor.",
   "version": "1.0.0",
   "publisher": "zzz-nv",
   "license": "MIT",
@@ -14,7 +14,19 @@
     "url": "https://github.com/zzz-nv/orion-workstation"
   },
   "categories": [
+    "SCM Providers",
     "Other"
+  ],
+  "keywords": [
+    "git",
+    "terminal",
+    "console",
+    "servers",
+    "notes",
+    "developer-tools",
+    "control-panel",
+    "workspace",
+    "local-first"
   ],
   "activationEvents": [],
   "main": "./out/extension.js",
