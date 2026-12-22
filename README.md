@@ -2,17 +2,34 @@
   <img src="media/readme-icon.png" width="96" alt="Orion" />
 </p>
 
-<h1 align="center" style="border-bottom: none;">Orion</h1>
+<p align="center" style="font-size: 2em; font-weight: 700; margin: 0;">Orion</p>
 
 <br /><br /><br />
 
 
 
-<p style="font-size: 1.15em;">Orion is a dedicated control window that keeps project actions out of your editor.</p>
+<p align="center" style="font-size: 1.15em;">Orion is a dedicated control window that keeps project actions out of your editor.</p>
 
 <p><img src="docs/screenshots/overview.png" alt="Orion overview" /></p>
 
 <br /><br />
+
+### Console
+- One input, one output stream
+- Filters for the command, Git events and each server preset
+
+- No separate terminal tabs for every task
+
+<br />
+
+### Servers
+- Create your own presets and start them with one click
+
+- Edit or remove presets from the server dialog
+- Stop and restart running servers
+- Status and live output in the same window
+
+<br />
 
 ### Git
 - Visual changes: staged and unstaged files with status and line counts
@@ -26,14 +43,7 @@
 <p><img src="docs/screenshots/settings-git-branches.png" alt="Orion overview" /></p>
 <p><img src="docs/screenshots/git-diff.png" alt="Orion overview" /></p>
 <p><img src="docs/screenshots/history.png" alt="Orion overview" /></p>
-<br /><br />
-
-### Servers
-- Create your own presets and start them with one click
-
-- Edit or remove presets from the server dialog
-- Stop and restart running servers
-- Status and live output in the same window
+<br />
 
 ### Notes
 - Each project gets its own notes
@@ -42,12 +52,7 @@
 - change default text size and colour in Settings
 - Undo history per note and autosave
 
-
-### Console
-- One input, one output stream
-- Filters for the command, Git events and each server preset
-
-- No separate terminal tabs for every task
+<br />
 
 ### Theme
 - Different panel layouts
