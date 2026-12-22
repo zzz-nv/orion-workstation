@@ -2,57 +2,65 @@
   <img src="media/readme-icon.png" width="96" alt="Orion" />
 </p>
 
-<h1 align="center">Orion</h1>
+<h1 align="center" style="border-bottom: none;">Orion</h1>
 
-<p align="center">
-  <a href="https://github.com/zzz-nv/orion-workstation/releases">
-    <img src="https://img.shields.io/badge/Download-.vsix-2ea44f?style=for-the-badge" alt="Download the latest .vsix" />
-  </a>
-</p>
-
-<p align="center">
-  <img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT" />
-  <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6?logo=windows" alt="Windows 10 and 11" />
-</p>
-
-## Install
-
-Download the latest `.vsix` from [Releases](https://github.com/zzz-nv/orion-workstation/releases).
-
-Then in VS Code: **Extensions → … → Install from VSIX**.
-
-
-## Features
-
-- **Console** — one output view, per-source filters.
-- **Git** — visual status, stage, commit, push, pull, history, rename and revert.
-- **Servers** — start, stop and restart up to five commands with live output.
-- **Notes** — rich text with sizes and colours, autosave, rename from the rail.
-- **Command strip** — run any command and watch it stream.
-- **UI** — different layouts, scales, andfollows your VS Code theme.
+<br /><br /><br />
 
 
 
+<p style="font-size: 1.15em;">Orion is a dedicated control window that keeps project actions out of your editor.</p>
+
+<p><img src="docs/screenshots/overview.png" alt="Orion overview" /></p>
+
+<br /><br />
+
+### Git
+- Visual changes: staged and unstaged files with status and line counts
+- Stage, unstage, commit, push and pull beside the commit bar
+
+- Inline diffs with old and new line numbers, expanded per file
+- Branches: create, create and push, switch, or delete local and remote branches
+- History: search, rename, revert, or reset commits
+- Auto push after commit and configurable history limit as options in Settings
+<br /><br />
+<p><img src="docs/screenshots/settings-git-branches.png" alt="Orion overview" /></p>
+<p><img src="docs/screenshots/git-diff.png" alt="Orion overview" /></p>
+<p><img src="docs/screenshots/history.png" alt="Orion overview" /></p>
+<br /><br />
+
+### Servers
+- Create your own presets and start them with one click
+
+- Edit or remove presets from the server dialog
+- Stop and restart running servers
+- Status and live output in the same window
+
+### Notes
+- Each project gets its own notes
+- Rich text with sizes and colours
+
+- change default text size and colour in Settings
+- Undo history per note and autosave
+
+
+### Console
+- One input, one output stream
+- Filters for the command, Git events and each server preset
+
+- No separate terminal tabs for every task
+
+### Theme
+- Different panel layouts
+- UI scale options
+
+- Follow VS Code theme or use the built-in dark palette
+- Everything runs locally, with project state in `.orion`
+<br /><br />
+<p><img src="docs/screenshots/settings-cockpit.png" alt="Orion overview" /></p>
 
 
 
-## Use
-
-Press `Ctrl+Alt+O` to open the extension, or find the Orion-Workstation under explorer.
-
-## Requirements
-
-Windows 10/11, VS Code 1.146+
-
-## Development
-
-```sh
-npm install
-npm run compile
-npm run vendor
-```
-
-Run with `F5`.
+<br /><br /><br />
 
 ## License
 
